@@ -7,7 +7,6 @@ import { useUser } from '@/hooks/useAuth'
 import { categorise, type CategoryRule } from '@/lib/categories'
 import { parseItemInput } from '@/lib/parseItem'
 import { beginLocalWrite, endLocalWrite, newId } from '@/lib/itemSync'
-import { isMissingTableError, readLocalSublistLinks, writeLocalSublistLinks } from '@/lib/sublists'
 import { useOutbox } from '@/hooks/useOutbox'
 import type { Item, SublistItem } from '@/types/database'
 
@@ -198,14 +197,12 @@ export function useAddItem(listId: string) {
         if (linkError) {
           if (isConnectivityError(linkError)) {
             await queue({ kind: 'insert', table: 'sublist_items', payload: linkRow })
-          } else if (isMissingTableError(linkError)) {
-            const existing = readLocalSublistLinks(listId)
-            writeLocalSublistLinks(listId, [
-              ...existing,
-              { ...linkRow, created_at: new Date().toISOString() },
-            ])
           } else {
-            throw new Error(rpcErrorMessage(linkError))
+            // The item itself is saved — throwing here would roll it out of
+            // the cache while it sits on the server. Drop just the optimistic
+            // link by refetching the truth.
+            console.warn('[larder] item saved but sub-list link failed', linkError)
+            void client.invalidateQueries({ queryKey: qk.sublistLinks(listId) })
           }
         }
       }

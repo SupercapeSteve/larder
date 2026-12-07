@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { qk } from '@/lib/queryClient'
+import { useUser } from '@/hooks/useAuth'
 import { bumpAttempts, count, enqueue, peekAll, remove, type OutboxOp } from '@/lib/outbox'
 
 /** Give up on an entry the server keeps refusing, so one bad row cannot wedge the queue. */
@@ -83,6 +84,7 @@ function isFatal(code: string | undefined): boolean {
 
 export function OutboxProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
+  const userId = useUser()?.id ?? null
   const [pending, setPending] = useState(0)
   const draining = useRef(false)
 
@@ -91,7 +93,7 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const flush = useCallback(async () => {
-    if (draining.current) return
+    if (draining.current || !userId) return
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return
 
     draining.current = true
@@ -100,6 +102,12 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
       const entries = await peekAll()
       for (const entry of entries) {
         if (entry.seq === undefined) continue
+        // Another account's write on a shared device. Sending it under this
+        // session's JWT would act as the wrong person, so it is discarded.
+        if (entry.owner !== undefined && entry.owner !== userId) {
+          await remove(entry.seq)
+          continue
+        }
 
         const result = await send(entry.op)
         if (result.ok) {
@@ -130,15 +138,16 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
         void queryClient.invalidateQueries({ queryKey: ['sublist-items'] })
       }
     }
-  }, [queryClient, refreshCount])
+  }, [queryClient, refreshCount, userId])
 
   const queue = useCallback(
     async (op: OutboxOp) => {
-      await enqueue(op)
+      if (!userId) throw new Error('Sign in again to save changes.')
+      await enqueue(op, userId)
       await refreshCount()
       void flush()
     },
-    [flush, refreshCount],
+    [flush, refreshCount, userId],
   )
 
   useEffect(() => {

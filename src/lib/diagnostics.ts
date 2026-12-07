@@ -1,4 +1,5 @@
 import { copyToClipboard } from '@/lib/clipboard'
+import { CURRENT_VERSION } from '@/lib/changelog'
 
 /**
  * A snapshot worth pasting into a bug report.
@@ -55,7 +56,7 @@ export async function collectDiagnostics(error?: unknown): Promise<Diagnostics> 
 
   return {
     when: new Date().toISOString(),
-    app: 'Larder 1.2.1',
+    app: `Larder ${CURRENT_VERSION} (${__APP_BUILD_ID__})`,
     // Path only — a URL can carry a household id, and a recovery link carries
     // tokens in its fragment.
     url: window.location.pathname,

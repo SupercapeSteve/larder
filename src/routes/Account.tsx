@@ -141,7 +141,7 @@ export default function Account() {
                 </span>
               </span>
               <span className="mt-0.5 block truncate text-xs text-larder-600 dark:text-larder-400">
-                {PATCH_NOTES[0]?.title ?? 'See everything added to Larder'}
+                {PATCH_NOTES[0].title}
               </span>
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-larder-400" aria-hidden />

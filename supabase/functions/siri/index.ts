@@ -533,11 +533,13 @@ Deno.serve(async (request: Request): Promise<Response> => {
   switch (body.action) {
     case 'add':
       response = await handleAdd(db, token, body.text)
-      if (body.text) {
+      // Only nudge housemates about an add that actually happened.
+      if (response.ok && body.text) {
         const clean = tidy(body.text)
         const householdId = (list as { household_id: string }).household_id
-        // Fire-and-forget push nudge to housemates; never block Siri's voice reply.
-        fetch(`${supabaseUrl.replace(/\/$/, '')}/functions/v1/notify`, {
+        // Never block Siri's voice reply on the push — but keep the isolate
+        // alive until it is sent, or the runtime may kill the request mid-way.
+        const push = fetch(`${supabaseUrl.replace(/\/$/, '')}/functions/v1/notify`, {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${serviceRoleKey}`,
@@ -550,7 +552,14 @@ Deno.serve(async (request: Request): Promise<Response> => {
             body: clean.slice(0, 140),
             url: `/h/${householdId}`,
           }),
-        }).catch(() => undefined)
+        })
+          .then((res) => {
+            // 503 = push not configured on this deployment, which is fine.
+            if (!res.ok && res.status !== 503) console.error('siri: notify returned', res.status)
+          })
+          .catch((error: unknown) => console.error('siri: notify failed', error))
+        const runtime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime
+        runtime?.waitUntil(push)
       }
       break
     case 'read':

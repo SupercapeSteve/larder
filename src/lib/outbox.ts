@@ -45,6 +45,8 @@ export type OutboxEntry = {
   /** Auto-increment key; also the replay order. */
   seq?: number
   op: OutboxOp
+  /** Who queued it. Replay only ever sends a write as the account that made it. */
+  owner?: string
   queuedAt: number
   attempts: number
 }
@@ -81,10 +83,14 @@ function available(): boolean {
   return typeof indexedDB !== 'undefined'
 }
 
-export async function enqueue(op: OutboxOp): Promise<void> {
-  if (!available()) return
-  const entry: OutboxEntry = { op, queuedAt: Date.now(), attempts: 0 }
-  await tx('readwrite', (store) => store.add(entry) as IDBRequest<IDBValidKey>).catch(() => undefined)
+/**
+ * Throws when the write could not be stored, so the caller's mutation fails and
+ * rolls back instead of showing a change that exists nowhere.
+ */
+export async function enqueue(op: OutboxOp, owner: string): Promise<void> {
+  if (!available()) throw new Error('Offline saving is not available in this browser.')
+  const entry: OutboxEntry = { op, owner, queuedAt: Date.now(), attempts: 0 }
+  await tx('readwrite', (store) => store.add(entry) as IDBRequest<IDBValidKey>)
 }
 
 export async function peekAll(): Promise<OutboxEntry[]> {

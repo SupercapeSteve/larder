@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import { clear as clearOutbox } from '@/lib/outbox'
 import { authErrorMessage } from '@/lib/authErrors'
 
 export const MIN_PASSWORD_LENGTH = 8
@@ -59,7 +60,9 @@ export async function signIn(params: { email: string; password: string }): Promi
   return { ok: true }
 }
 
+/** Choosing to sign out also drops queued offline writes: nothing of yours stays on the device. */
 export async function signOut(): Promise<AuthResult> {
+  await clearOutbox()
   const { error } = await supabase.auth.signOut()
   if (error) return { ok: false, message: authErrorMessage(error) }
   return { ok: true }

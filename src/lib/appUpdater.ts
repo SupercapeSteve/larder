@@ -1,205 +1,156 @@
 /**
- * Live app-version synchronisation across every open tab and installed PWA.
+ * Moves open tabs and installed PWAs onto a new deploy without losing anything.
  *
- * Why a single Service Worker check on load is not enough:
- *  - An installed home-screen PWA on iOS or an open desktop tab can stay alive
- *    for days without a full navigation, so `register('/sw.js')` on cold load
- *    never runs again.
- *  - Even on reload, a precache-first Service Worker serves the *previous*
- *    precached `index.html` + JS bundle first while fetching the new worker in
- *    the background — leaving the user one deploy behind unless `controllerchange`
- *    triggers a refresh.
- *  - Safari/WebKit in standalone mode can throttle SW byte-diff checks, so we
- *    pair `registration.update()` with a lightweight `/version.json` (`no-store`)
- *    check against the compiled `__APP_BUILD_ID__`.
+ * Detection: an installed iOS PWA can stay alive for days without a navigation,
+ * so a check on cold load alone is not enough. We compare the compiled
+ * `__APP_BUILD_ID__` against an uncached `/version.json` whenever the user
+ * arrives (boot, tab focus, return from background, reconnect) — the moments
+ * they are least likely to be mid-task — and also accept the service worker's
+ * own `controllerchange` signal.
  *
- * Reloads are deferred only while the user actually has unsaved text typed into
- * a focused field (`value.trim().length > 0`), and fire the instant that field
- * is submitted, cleared or blurred — so an idle cursor sitting in the empty
- * "Add an item…" bar never blocks an update.
+ * Applying: a reload is only safe when nothing would be lost. It waits while
+ * any text field on the page holds typed text, while a sheet or dialog is open,
+ * or while a write is still in flight; if any of those is true it applies the
+ * next time the page is hidden, which the user never sees.
  */
 
-const CHECK_INTERVAL_MS = 60_000
 const RELOAD_GUARD_KEY = 'larder.reloadedBuildId'
+const CHUNK_GUARD_KEY = 'larder.chunkReloadAt'
+/** Give a new service worker this long to take control before reloading anyway. */
+const SW_HANDOFF_MS = 8_000
+/** A visible reload is only acceptable this soon after the user arrives. */
+const ARRIVAL_WINDOW_MS = 20_000
 
+let updateReady = false
 let reloading = false
-let pendingReload = false
-let listenersAttached = false
+let arrivedAt = Date.now()
+let busyCheck: () => boolean = () => false
 
-/** True only when the user has actual half-typed characters in a focused input. */
-function hasUnsavedTypedInput(): boolean {
-  const active = document.activeElement
-  if (active instanceof HTMLInputElement) {
-    const textLike = !['checkbox', 'radio', 'button', 'submit', 'range', 'file'].includes(
-      active.type,
-    )
-    return textLike && active.value.trim().length > 0
-  }
-  if (active instanceof HTMLTextAreaElement) {
-    return active.value.trim().length > 0
-  }
-  if (active instanceof HTMLElement && active.isContentEditable) {
-    return (active.textContent ?? '').trim().length > 0
+/** Lets the React side report in-flight writes without this module importing it. */
+export function registerBusyCheck(check: () => boolean): void {
+  busyCheck = check
+}
+
+function hasTypedText(): boolean {
+  const fields = document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+    'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]):not([type=file]):not([type=hidden]), textarea',
+  )
+  for (const field of fields) {
+    if (field.value.trim().length > 0) return true
   }
   return false
 }
 
-function performReload(): void {
+function safeToReload(): boolean {
+  return !hasTypedText() && !document.body.classList.contains('modal-open') && !busyCheck()
+}
+
+function reloadNow(): void {
   if (reloading) return
   reloading = true
-  pendingReload = false
   window.location.reload()
 }
 
-function scheduleReload(): void {
-  if (reloading) return
-  if (!hasUnsavedTypedInput()) {
-    performReload()
-    return
-  }
-
-  // User is mid-word. Wait until they submit, clear, or leave the field so we
-  // never wipe what they are typing.
-  pendingReload = true
-  if (listenersAttached) return
-  listenersAttached = true
-
-  const checkReady = () => {
-    if (pendingReload && !hasUnsavedTypedInput()) {
-      performReload()
-    }
-  }
-
-  document.addEventListener('focusout', () => setTimeout(checkReady, 50))
-  document.addEventListener('submit', () => setTimeout(checkReady, 150))
-  document.addEventListener('input', checkReady)
+function applyIfSafe(): void {
+  if (!updateReady || reloading) return
+  if (document.visibilityState === 'hidden') return reloadNow()
+  // Visible: only right after arriving, before they are into a task. Later
+  // than that it waits for the page to be hidden.
+  if (Date.now() - arrivedAt < ARRIVAL_WINDOW_MS && safeToReload()) reloadNow()
 }
 
-function readGuard(): string | null {
+function markUpdateReady(): void {
+  updateReady = true
+  applyIfSafe()
+}
+
+function session(key: string): string | null {
   try {
-    return window.sessionStorage.getItem(RELOAD_GUARD_KEY)
+    return window.sessionStorage.getItem(key)
   } catch {
     return null
   }
 }
 
-function writeGuard(buildId: string): void {
+function setSession(key: string, value: string): void {
   try {
-    window.sessionStorage.setItem(RELOAD_GUARD_KEY, buildId)
+    window.sessionStorage.setItem(key, value)
   } catch {
-    /* private mode — proceed */
+    /* private mode: the guard is best-effort */
   }
 }
 
 export function startAppUpdater(): void {
-  // Catch Vite chunk-hash 404s when navigating right across a deploy boundary.
+  // A lazy chunk 404s when a tab opened before a deploy navigates after it —
+  // the app is already broken at that point, so reload straight away, but only
+  // once a minute so a chunk that is genuinely missing cannot loop forever.
   window.addEventListener('vite:preloadError', (event) => {
+    const last = Number(session(CHUNK_GUARD_KEY) ?? 0)
+    if (Date.now() - last < 60_000) return
+    setSession(CHUNK_GUARD_KEY, String(Date.now()))
     event.preventDefault()
-    scheduleReload()
+    reloadNow()
   })
 
-  if (import.meta.env.DEV) return
+  if (import.meta.env.DEV || !('serviceWorker' in navigator)) return
 
-  let swRegistration: ServiceWorkerRegistration | null = null
-  const hadController = 'serviceWorker' in navigator && Boolean(navigator.serviceWorker.controller)
-  let sawControllerChange = false
+  const hadController = Boolean(navigator.serviceWorker.controller)
+  let registration: ServiceWorkerRegistration | null = null
 
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      sawControllerChange = true
-      // On very first install (`hadController === false`), claiming the tab
-      // needs no reload — the tab is already running the fresh network bundle.
-      if (!hadController) return
-      scheduleReload()
-    })
+  // sw.ts calls skipWaiting() + clients.claim(), so a new worker takes over on
+  // its own. On a first install there is nothing stale to replace.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) markUpdateReady()
+  })
 
-    window.addEventListener('load', () => {
-      navigator.serviceWorker
-        .register('/sw.js', { scope: '/', updateViaCache: 'none' })
-        .then((reg) => {
-          swRegistration = reg
-          if (reg.waiting) {
-            reg.waiting.postMessage({ type: 'SKIP_WAITING' })
-          }
-          reg.addEventListener('updatefound', () => {
-            const installing = reg.installing
-            if (!installing) return
-            installing.addEventListener('statechange', () => {
-              if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-                installing.postMessage({ type: 'SKIP_WAITING' })
-              }
-            })
-          })
-        })
-        .catch(() => undefined)
-    })
-  }
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+      .then((reg) => {
+        registration = reg
+      })
+      .catch((error: unknown) => console.warn('[larder] service worker registration failed', error))
+  })
 
   let checking = false
-
-  async function checkForUpdate(): Promise<void> {
-    if (checking || reloading) return
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+  async function check(): Promise<void> {
+    arrivedAt = Date.now()
+    if (checking || updateReady || navigator.onLine === false) return
     checking = true
-
     try {
-      // 1. Nudge the Service Worker registration first.
-      if (swRegistration) {
-        await swRegistration.update().catch(() => undefined)
-        if (swRegistration.waiting) {
-          swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' })
-        }
-      }
-
-      // 2. Compare the live server's /version.json against our compiled build ID.
-      const response = await fetch(`/version.json?t=${Date.now()}`, {
-        cache: 'no-store',
-        headers: { 'Cache-Control': 'no-cache' },
-      })
+      const response = await fetch('/version.json', { cache: 'no-store' })
       if (!response.ok) return
-
       const data = (await response.json()) as { buildId?: unknown }
-      const remoteBuildId = typeof data.buildId === 'string' ? data.buildId : null
-      if (!remoteBuildId || remoteBuildId === __APP_BUILD_ID__) return
+      const remote = typeof data.buildId === 'string' ? data.buildId : null
+      if (!remote || remote === __APP_BUILD_ID__) return
+      // Already reloaded once for this build and still behind: the host or a
+      // cache is serving the old bundle. Don't loop.
+      if (session(RELOAD_GUARD_KEY) === remote) return
+      setSession(RELOAD_GUARD_KEY, remote)
 
-      // A newer build is live on the server! Ask the SW to pull the new
-      // precache immediately; if no controllerchange fires within 1.5s (e.g.
-      // browser without SW or SW already updated earlier), reload once per
-      // remoteBuildId so we never loop.
-      if (swRegistration) {
-        await swRegistration.update().catch(() => undefined)
-        if (swRegistration.waiting) {
-          swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' })
-        }
-      }
-
-      setTimeout(() => {
-        if (reloading || sawControllerChange) return
-        if (readGuard() === remoteBuildId) return
-        writeGuard(remoteBuildId)
-        scheduleReload()
-      }, 1500)
+      // Fetch the new worker; its activation fires controllerchange, which
+      // marks the update ready with the new precache already in place.
+      await registration?.update().catch(() => undefined)
+      window.setTimeout(markUpdateReady, registration ? SW_HANDOFF_MS : 0)
     } catch {
-      /* offline or captive portal — try again on next heartbeat */
+      /* offline or a captive portal: the next arrival checks again */
     } finally {
       checking = false
     }
   }
 
-  // Initial check shortly after boot (catches cold starts served from an older
-  // SW precache), then on every foreground return, reconnect, and 60s tick.
-  setTimeout(() => void checkForUpdate(), 2500)
-
+  window.setTimeout(() => void check(), 2_500)
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void checkForUpdate()
+    if (document.visibilityState === 'visible') void check()
+    applyIfSafe()
   })
-  window.addEventListener('focus', () => void checkForUpdate())
-  window.addEventListener('online', () => void checkForUpdate())
+  window.addEventListener('focus', () => void check())
+  window.addEventListener('online', () => void check())
   window.addEventListener('pageshow', (event) => {
-    if (event.persisted) void checkForUpdate()
+    if (event.persisted) void check()
   })
-
-  setInterval(() => {
-    if (document.visibilityState === 'visible') void checkForUpdate()
-  }, CHECK_INTERVAL_MS)
+  // Blocked earlier by a typed field or an open sheet: apply as soon as the
+  // user finishes with it.
+  document.addEventListener('focusout', () => window.setTimeout(applyIfSafe, 100))
+  document.addEventListener('submit', () => window.setTimeout(applyIfSafe, 300))
 }

@@ -38,6 +38,12 @@ export function WhatsNewModal() {
 
     const seen = readLocal(LAST_SEEN_VERSION_KEY)
     if (seen === CURRENT_VERSION) return
+    // Nothing recorded means a first visit on this device: someone who has
+    // just signed up has no use for a list of changes. Start counting from here.
+    if (seen === null) {
+      writeLocal(LAST_SEEN_VERSION_KEY, CURRENT_VERSION)
+      return
+    }
 
     const timer = setTimeout(() => setOpen(true), 450)
     return () => clearTimeout(timer)
@@ -59,7 +65,7 @@ export function WhatsNewModal() {
 
   useScrollLock(open)
 
-  if (!open || !latest) return null
+  if (!open) return null
 
   return (
     <div className="safe-x fixed inset-0 z-50 flex items-end justify-center sm:items-center">

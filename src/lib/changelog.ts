@@ -1,13 +1,9 @@
 /**
- * Release history and What's New notes for Larder.
- *
- * `CURRENT_VERSION` drives the one-time "What's new" sheet: when a user's
- * browser refreshes onto a version newer than `larder.lastSeenVersion`, they get
- * a quick, easily dismissible summary of what changed, and every past release
- * remains readable from Settings → Patch notes.
+ * Release history. The newest entry is the current version: it drives the
+ * one-time "What's new" card and the Patch notes page, and diagnostics report
+ * it — so a release is one new entry here plus the version in package.json.
  */
 
-export const CURRENT_VERSION = '1.2.1'
 export const LAST_SEEN_VERSION_KEY = 'lastSeenVersion'
 
 export type ReleaseNote = {
@@ -18,57 +14,67 @@ export type ReleaseNote = {
   highlights: readonly string[]
 }
 
-export const PATCH_NOTES: readonly ReleaseNote[] = [
+export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
+  {
+    version: '1.2.2',
+    date: 'December 2026',
+    title: 'Safer updates and offline fixes',
+    summary: 'Behind-the-scenes fixes so nothing you type or queue gets lost.',
+    highlights: [
+      'Updates now wait until you’re not typing, editing or saving, and otherwise apply quietly when you switch away.',
+      'Changes you made offline are kept if you’re signed out unexpectedly, and are sent once you sign back in.',
+      'If adding an item to a dish fails part-way, the list now shows what was really saved.',
+      'Siri only notifies housemates when an item was actually added.',
+    ],
+  },
   {
     version: '1.2.1',
     date: 'November 2026',
-    title: 'Your avatar in the header, live updates & patch notes',
-    summary:
-      'Personalised top-bar profile button, automatic background version updates, and a full changelog in Settings.',
+    title: 'Your avatar in the header',
+    summary: 'Your profile picture in the top bar, automatic updates and these notes.',
     highlights: [
-      'Your chosen profile photo, emoji or colour avatar now appears right in the top bar — alongside your name on computers with the screen room for it.',
-      'Automatic app updates: open tabs and installed home-screen apps now detect new Larder releases and refresh onto the latest version automatically.',
-      'Quick "What’s new" card after an update, plus a full Patch notes archive in Settings.',
-      'Atomic sub-list creation and cleaner inline dish labels ("for 🌮 Nachos") on main-list items.',
+      'Your photo, emoji or colour now shows in the top bar, with your name on larger screens.',
+      'Larder updates itself when a new version is out.',
+      'A short “What’s new” card after each update, and every past release under Settings → Patch notes.',
+      'Items on the main list show which dish they’re for, like “for 🌮 Nachos”.',
     ],
   },
   {
     version: '1.2.0',
     date: 'November 2026',
-    title: 'Sub-lists for recipes & universal screen fit',
-    summary:
-      'Plan ingredients for specific dinners or trips while keeping your main grocery list sorted by aisle.',
+    title: 'Dishes and sub-lists',
+    summary: 'Plan what a meal needs while the main list stays sorted by aisle.',
     highlights: [
-      'Sub-lists & dishes: create a sub-list (like Taco night or Pasta Carbonara), pick items already on your main list or batch-add recipe ingredients, and filter down to see just what that dish needs.',
-      'Shared ingredients stay in sync: checking off an ingredient in a sub-list checks it off on the main list too, and "Shop again" unchecks a favourite meal in one tap.',
-      'Fits every device aspect ratio — from compact phones and short landscape screens to multi-column widescreen desktops and tablets.',
-      'Offline outbox expanded to cover item edits and clearing checked items, plus authenticated push nudges when housemates add to the list.',
+      'Make a dish like Taco night, add its ingredients or pick ones already on the list, and tap it to see just what it needs.',
+      'An ingredient shared by two dishes is still one item; ticking it off ticks it everywhere. “Shop again” puts a favourite meal back on the list in one tap.',
+      'Fits more screens: small phones, phones on their side, tablets and wide desktops.',
+      'Editing items and clearing ticked ones now work offline too.',
     ],
   },
   {
     version: '1.1.0',
     date: 'August 2026',
-    title: 'Offline queue, Buy again, learned aisles & push',
-    summary:
-      'Built for supermarket dead zones and repeat weekly shops.',
+    title: 'Offline, Buy again and learned aisles',
+    summary: 'Built for supermarkets with no signal and the same weekly shop.',
     highlights: [
-      'Durable offline queue: adding, checking off or deleting items with no signal saves locally and replays in order once you reconnect.',
-      'Buy again: ticked-off regulars are remembered so you can re-add household staples in one tap.',
-      'Learned aisle rules: move an item to a different aisle once and Larder files it there automatically next time.',
-      'Optional Web Push notifications for installed PWAs, instant list search, account-synced appearance preferences, and one-click JSON data export.',
+      'Add, tick off or delete items with no signal; it all syncs when you’re back online.',
+      'Buy again: re-add the things you always get in one tap.',
+      'Move an item to a different aisle once and Larder remembers where it goes.',
+      'Optional notifications, list search, preferences that follow your account, and a download of your data.',
     ],
   },
   {
     version: '1.0.0',
     date: 'August 2026',
-    title: 'Realtime household grocery list',
-    summary:
-      'Two people in different aisles see each other’s edits in under a second.',
+    title: 'A shared grocery list',
+    summary: 'Two people in different aisles see each other’s changes straight away.',
     highlights: [
-      'Live multi-user sync with who-added and who-checked attribution.',
-      '16 supermarket aisles in walking order, with natural quantity parsing ("2 loaves of bread", "500g flour").',
-      'Siri & Apple Shortcuts voice support plus an iOS home-screen widget via Scriptable.',
-      'Six-character household invite codes, custom photo & emoji avatars, 10 accent colours, and Owner / Admin / Member / Viewer roles.',
+      'Live sync between everyone in the household, showing who added and who ticked off what.',
+      'Aisles in walking order, and quantities understood as you type (“2 loaves of bread”, “500g flour”).',
+      'Siri and Shortcuts, plus an iPhone home-screen widget.',
+      'Invite codes, photo and emoji avatars, accent colours, and Owner / Admin / Member / Viewer roles.',
     ],
   },
 ]
+
+export const CURRENT_VERSION = PATCH_NOTES[0].version

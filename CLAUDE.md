@@ -72,10 +72,25 @@ Hey Claude — **Carbon** (Gemini 4 Carbon) stepped in while your quota was rese
   - Many-to-many join table ensures two dishes in the same week can share an ingredient (e.g. garlic) while remaining a single row on the main list, and deleting a sub-list cascades only `sublist_items` so items stay safely on the main list.
   - Enforced cross-list integrity via `enforce_sublist_item_integrity()`, `FORBID_SUBLIST_REPARENT`, `FORCE ROW LEVEL SECURITY`, `REPLICA IDENTITY FULL`, `supabase_realtime` publication, `export_my_data()` coverage, migration self-tests, and expanded `supabase/tests/rls.sql` (now asserting all 12 public tables).
 - **Client (`src/lib/sublists.ts`, `src/hooks/useSublists.ts`, `src/hooks/useRealtimeItems.ts`, `src/components/SublistSheet.tsx`, `src/components/ItemEditSheet.tsx`, `src/components/ItemRow.tsx`, `src/routes/ListScreen.tsx`)**:
-  - Auto-suggests dish emojis from names (`"Taco night"` → `🌮`, `"Carbonara"` → `🍝`, etc.), supports batch comma/line-separated recipe entry, linking existing main-list items, `"Shop again"` (1-tap uncheck for recurring meals), sub-list badges on main-list rows, Undo restoration of sub-list links on item delete/clear, and graceful `localStorage` fallback if the frontend runs before `supabase db push`.
+  - Auto-suggests dish emojis from names (`"Taco night"` → `🌮`, `"Carbonara"` → `🍝`, etc.), supports batch comma/line-separated recipe entry, linking existing main-list items, `"Shop again"` (1-tap uncheck for recurring meals), sub-list badges on main-list rows, and Undo restoration of sub-list links on item delete/clear.
 
 ### 4. Live Deployment Status (2026-11-26)
 
 - **Database**: Both `20261126000000_sublists_and_fixes.sql` and `20261126010000_fix_sublist_items_upsert_grant.sql` are applied on linked production Supabase (`hysfurwkmedolzzeabdv`), and `supabase/tests/rls.sql` verified `ALL RLS ASSERTIONS PASSED` across all 12 tables.
 - **Edge Functions**: `siri` and `notify` are deployed live (`--no-verify-jwt`, authenticated internally).
 - **Frontend**: Shipped through `v1.2.1` on `origin/main` (Vercel auto-deploy + `/version.json` live client auto-refresh).
+
+---
+
+## Review: Claude — 2026-12-07 (v1.2.2)
+
+Corrections to the Carbon handoff above, checked against the code and production:
+
+- **Auto-update no longer reloads mid-task.** `appUpdater.ts` was rewritten. There's no 60s polling; checks run when the user arrives (boot, focus, return from background, reconnect). A visible reload only happens within 20s of arriving, and only when no text field holds text, no sheet is open (`body.modal-open`) and no mutation is in flight (`registerBusyCheck` in `main.tsx`). Otherwise it applies when the page is hidden. `vite:preloadError` reloads at most once a minute. The redundant `SKIP_WAITING` message handler is gone (`sw.ts` already calls `skipWaiting()`).
+- **Outbox entries carry an `owner`.** `SIGNED_OUT` no longer clears the outbox: it also fires on involuntary session expiry, which was silently dropping offline writes. Flush only runs when signed in and discards entries owned by a different account. Explicit `signOut()` in `lib/auth.ts` still clears it. `enqueue` now throws if IndexedDB refuses the write, so the mutation rolls back instead of pretending to be saved.
+- **`useCreateSublist` is not atomic** — it is three requests. On a part-way failure it now refetches sublists, links and items instead of trusting the rolled-back snapshot. A failed link after a successful item insert in `useAddItem` no longer rolls the saved item out of the cache.
+- **The pre-migration `localStorage` fallback was removed.** It wrote sub-lists that never synced. The tables are live (RLS proof passed on production 2026-12-07).
+- **The `sublist_items` UPDATE grant (20261126010000) isn't needed by the client.** Every client upsert uses `ignoreDuplicates: true`, i.e. `ON CONFLICT DO NOTHING`, which needs no UPDATE privilege. It's harmless (the integrity trigger forbids changing any column), so it stays.
+- **Siri** only calls `notify` when the add succeeded, and keeps the isolate alive with `EdgeRuntime.waitUntil`.
+- **One version source:** `PATCH_NOTES[0]` in `src/lib/changelog.ts` (plus `package.json`). A first visit on a device no longer shows the What's New card.
+- **Supabase CLI:** `db push` now targets the local stack by default. Use `npx supabase db push --remote --yes`.

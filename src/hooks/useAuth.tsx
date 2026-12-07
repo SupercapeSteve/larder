@@ -5,7 +5,6 @@ import { supabase } from '@/lib/supabase'
 import { qk } from '@/lib/queryClient'
 import { authErrorMessage } from '@/lib/authErrors'
 import { LAST_HOUSEHOLD_KEY, removeLocal } from '@/lib/storage'
-import { clear as clearOutbox } from '@/lib/outbox'
 import type { Profile, TablesUpdate } from '@/types/database'
 
 export type AuthStatus = 'loading' | 'signed-in' | 'signed-out'
@@ -62,11 +61,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setStatus('signed-out')
           setRecovering(false)
           lastUserId.current = null
-          // Wipe device-scoped pointers and any queued offline writes so the
-          // next person on a shared device never replays the previous user's
-          // outbox under their own JWT.
+          // The offline outbox is deliberately kept: this also fires when a
+          // session expires on its own, and the same person signing back in
+          // should not lose what they queued. Entries are tagged with their
+          // owner, so a different account never replays them.
           removeLocal(LAST_HOUSEHOLD_KEY)
-          void clearOutbox()
           queryClient.clear()
           break
         }
@@ -89,7 +88,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const nextId = nextSession?.user.id ?? null
           if (lastUserId.current !== null && nextId !== null && lastUserId.current !== nextId) {
             removeLocal(LAST_HOUSEHOLD_KEY)
-            void clearOutbox()
             queryClient.clear()
           }
           lastUserId.current = nextId

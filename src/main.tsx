@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ConfigError } from '@/components/ConfigError'
 import { envError } from '@/lib/env'
-import { startAppUpdater } from '@/lib/appUpdater'
+import { registerBusyCheck, startAppUpdater } from '@/lib/appUpdater'
 import '@/index.css'
 
 startAppUpdater()
@@ -30,6 +30,8 @@ if (envError) {
     import('react-router-dom'),
     import('@/lib/queryClient'),
   ]).then(([{ default: App }, { QueryClientProvider }, { BrowserRouter }, { queryClient }]) => {
+    // Never reload onto a new deploy while a write is still on its way out.
+    registerBusyCheck(() => queryClient.isMutating() > 0)
     root.render(
       <StrictMode>
         <ErrorBoundary>

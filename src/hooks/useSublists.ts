@@ -10,13 +10,6 @@ import {
   type NewItemDraft,
 } from '@/hooks/useItems'
 import { useOutbox } from '@/hooks/useOutbox'
-import {
-  isMissingTableError,
-  readLocalSublistLinks,
-  readLocalSublists,
-  writeLocalSublistLinks,
-  writeLocalSublists,
-} from '@/lib/sublists'
 import type { Item, Sublist, SublistItem } from '@/types/database'
 
 const SUBLIST_COLUMNS =
@@ -52,7 +45,6 @@ export function useSublists(listId: string | undefined) {
         .order('created_at', { ascending: true })
 
       if (error) {
-        if (isMissingTableError(error)) return readLocalSublists(listId)
         throw error
       }
       return data ?? []
@@ -72,7 +64,6 @@ export function useSublistLinks(listId: string | undefined) {
         .eq('list_id', listId)
 
       if (error) {
-        if (isMissingTableError(error)) return readLocalSublistLinks(listId)
         throw error
       }
       return data ?? []
@@ -151,7 +142,9 @@ export type CreateSublistVariables = {
 }
 
 /**
- * Creates a sub-list AND attaches its initial items in one cohesive mutation:
+ * Creates a sub-list and attaches its initial items in one mutation. Not a
+ * database transaction — three requests — so a failure part-way refetches
+ * rather than trusting the rolled-back snapshot:
  *  - `onMutate` populates `sublists`, `items`, and `sublist_items` in cache at
  *    0ms, so opening the new sub-list immediately shows every selected item
  *    with no empty-state flash.
@@ -253,14 +246,6 @@ export function useCreateSublist(listId: string) {
       if (subError) {
         if (isConnectivityError(subError)) {
           await queueAllOffline()
-          return { sublist: localSublist, items: localItems, links: localLinks }
-        }
-        if (isMissingTableError(subError)) {
-          writeLocalSublists(
-            listId,
-            sortSublists([...readLocalSublists(listId).filter((s) => s.id !== localSublist.id), localSublist]),
-          )
-          writeLocalSublistLinks(listId, [...readLocalSublistLinks(listId), ...localLinks])
           return { sublist: localSublist, items: localItems, links: localLinks }
         }
         throw new Error(rpcErrorMessage(subError))
@@ -373,6 +358,12 @@ export function useCreateSublist(listId: string) {
       if (ctx?.previousSublists) client.setQueryData(qk.sublists(listId), ctx.previousSublists)
       if (ctx?.previousLinks) client.setQueryData(qk.sublistLinks(listId), ctx.previousLinks)
       if (ctx?.previousItems) client.setQueryData(qk.items(listId), ctx.previousItems)
+      // The three inserts are separate requests, so a later one failing can
+      // leave earlier ones committed (and their realtime echoes suppressed).
+      // Refetch so the screen shows what the server actually holds.
+      void client.invalidateQueries({ queryKey: qk.sublists(listId) })
+      void client.invalidateQueries({ queryKey: qk.sublistLinks(listId) })
+      void client.invalidateQueries({ queryKey: qk.items(listId) })
     },
     onSuccess: ({ sublist, items, links }) => {
       upsertSublistInCache(client, listId, sublist)
@@ -449,12 +440,6 @@ export function useUpdateSublist(listId: string) {
           await queue({ kind: 'update', table: 'sublists', id: sublist.id, payload: patch })
           return locally()
         }
-        if (isMissingTableError(error)) {
-          const updated = locally()
-          const next = readLocalSublists(listId).map((s) => (s.id === sublist.id ? updated : s))
-          writeLocalSublists(listId, next)
-          return updated
-        }
         throw new Error(rpcErrorMessage(error))
       }
       return data
@@ -493,17 +478,6 @@ export function useDeleteSublist(listId: string) {
       if (error) {
         if (isConnectivityError(error)) {
           await queue({ kind: 'delete', table: 'sublists', id: sublist.id })
-          return
-        }
-        if (isMissingTableError(error)) {
-          writeLocalSublists(
-            listId,
-            readLocalSublists(listId).filter((s) => s.id !== sublist.id),
-          )
-          writeLocalSublistLinks(
-            listId,
-            readLocalSublistLinks(listId).filter((l) => l.sublist_id !== sublist.id),
-          )
           return
         }
         throw new Error(rpcErrorMessage(error))
@@ -555,13 +529,6 @@ export function useLinkSublistItem(listId: string) {
       if (error) {
         if (isConnectivityError(error)) {
           await queue({ kind: 'insert', table: 'sublist_items', payload: row })
-          return localLink
-        }
-        if (isMissingTableError(error)) {
-          const existing = readLocalSublistLinks(listId)
-          if (!existing.some((l) => l.sublist_id === sublistId && l.item_id === itemId)) {
-            writeLocalSublistLinks(listId, [...existing, localLink])
-          }
           return localLink
         }
         throw new Error(rpcErrorMessage(error))
@@ -627,15 +594,6 @@ export function useUnlinkSublistItem(listId: string) {
           })
           return
         }
-        if (isMissingTableError(error)) {
-          writeLocalSublistLinks(
-            listId,
-            readLocalSublistLinks(listId).filter(
-              (l) => !(l.sublist_id === sublistId && l.item_id === itemId),
-            ),
-          )
-          return
-        }
         throw new Error(rpcErrorMessage(error))
       }
     },
@@ -684,17 +642,6 @@ export function useRestoreSublistLinks(listId: string) {
           for (const row of rows) {
             await queue({ kind: 'insert', table: 'sublist_items', payload: row })
           }
-          return links
-        }
-        if (isMissingTableError(error)) {
-          const existing = readLocalSublistLinks(listId)
-          const merged = [...existing]
-          for (const l of links) {
-            if (!merged.some((e) => e.sublist_id === l.sublist_id && e.item_id === l.item_id)) {
-              merged.push(l)
-            }
-          }
-          writeLocalSublistLinks(listId, merged)
           return links
         }
         throw new Error(rpcErrorMessage(error))
