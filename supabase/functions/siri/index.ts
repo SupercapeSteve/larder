@@ -533,8 +533,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
   switch (body.action) {
     case 'add':
       response = await handleAdd(db, token, body.text)
-      // Only nudge housemates about an add that actually happened.
-      if (response.ok && body.text) {
+      // Only nudge housemates about an add that actually happened. speak()
+      // always answers 200, so success is the ok flag in the body.
+      const added = ((await response.clone().json()) as { ok?: unknown }).ok === true
+      if (added && body.text) {
         const clean = tidy(body.text)
         const householdId = (list as { household_id: string }).household_id
         // Never block Siri's voice reply on the push — but keep the isolate

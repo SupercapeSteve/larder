@@ -21,7 +21,7 @@ export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
     title: 'Safer updates and offline fixes',
     summary: 'Behind-the-scenes fixes so nothing you type or queue gets lost.',
     highlights: [
-      'Updates now wait until you’re not typing, editing or saving, and otherwise apply quietly when you switch away.',
+      'Updates never interrupt you: they wait until you’re not typing, editing or saving.',
       'Changes you made offline are kept if you’re signed out unexpectedly, and are sent once you sign back in.',
       'If adding an item to a dish fails part-way, the list now shows what was really saved.',
       'Siri only notifies housemates when an item was actually added.',

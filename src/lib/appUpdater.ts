@@ -10,8 +10,8 @@
  *
  * Applying: a reload is only safe when nothing would be lost. It waits while
  * any text field on the page holds typed text, while a sheet or dialog is open,
- * or while a write is still in flight; if any of those is true it applies the
- * next time the page is hidden, which the user never sees.
+ * or while a write is still in flight. A visible reload only happens just after
+ * the user arrives; otherwise it applies when the page is hidden.
  */
 
 const RELOAD_GUARD_KEY = 'larder.reloadedBuildId'
@@ -53,10 +53,11 @@ function reloadNow(): void {
 
 function applyIfSafe(): void {
   if (!updateReady || reloading) return
-  if (document.visibilityState === 'hidden') return reloadNow()
+  // Hidden or not, never lose typed text, an open sheet or an in-flight write.
+  if (!safeToReload()) return
   // Visible: only right after arriving, before they are into a task. Later
   // than that it waits for the page to be hidden.
-  if (Date.now() - arrivedAt < ARRIVAL_WINDOW_MS && safeToReload()) reloadNow()
+  if (document.visibilityState === 'hidden' || Date.now() - arrivedAt < ARRIVAL_WINDOW_MS) reloadNow()
 }
 
 function markUpdateReady(): void {
@@ -114,7 +115,6 @@ export function startAppUpdater(): void {
 
   let checking = false
   async function check(): Promise<void> {
-    arrivedAt = Date.now()
     if (checking || updateReady || navigator.onLine === false) return
     checking = true
     try {
@@ -139,15 +139,23 @@ export function startAppUpdater(): void {
     }
   }
 
-  window.setTimeout(() => void check(), 2_500)
+  /** The user has just opened or come back to the app. */
+  function arrive(): void {
+    arrivedAt = Date.now()
+    void check()
+  }
+
+  window.setTimeout(arrive, 2_500)
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void check()
+    if (document.visibilityState === 'visible') arrive()
     applyIfSafe()
   })
-  window.addEventListener('focus', () => void check())
+  window.addEventListener('focus', arrive)
+  // Reconnecting is not arriving: signal comes and goes mid-shop, so this
+  // only checks and leaves applying to the next arrival or hide.
   window.addEventListener('online', () => void check())
   window.addEventListener('pageshow', (event) => {
-    if (event.persisted) void check()
+    if (event.persisted) arrive()
   })
   // Blocked earlier by a typed field or an open sheet: apply as soon as the
   // user finishes with it.
