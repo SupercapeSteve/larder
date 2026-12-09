@@ -99,7 +99,7 @@ Corrections to the Carbon handoff above, checked against the code and production
 
 - **Item catalog is shared:** `supabase/functions/_shared/catalog.ts` (no imports, runs under Vite and Deno) is the only place items are recognised. `src/lib/categories.ts` re-exports from it and `tsconfig.app.json` includes the folder. Regression test: `npm run test:catalog`.
 - **Search:** `src/lib/search.ts` (`itemMatcher`). Quick views in `ListScreen` (`QuickView`) narrow what's shown, like search; they never change what is counted or cleared.
-- **Viewport:** the document is `position: fixed` and never scrolls. `src/lib/viewportFit.ts` sizes `#root` to the visual viewport (`--app-height`), shifts it by iOS's keyboard pan (`--app-top`) and sets `html[data-keyboard=open]`. Sheets use `max-h-[calc(var(--app-height,100dvh)-…)]`, never bare `100dvh`. `useKeyboardInset` was removed.
+- **Viewport:** the document never scrolls (`html`/`body` clipped; not fixed since v1.6.2). `src/lib/viewportFit.ts` sizes `#root` to the visual viewport (`--app-height`), shifts it by iOS's keyboard pan (`--app-top`) and sets `html[data-keyboard=open]`. Sheets use `max-h-[calc(var(--app-height,100dvh)-…)]`, never bare `100dvh`. `useKeyboardInset` was removed.
 - **Rows:** `ItemRow` locks each gesture to one axis after 10px; the press highlight waits 90ms.
 - **Siri:** the add handler strips request phrasing, de-duplicates against the list, restores ticked items and applies `category_rules`. Two-tap setup needs the shared shortcut's iCloud link in `VITE_SIRI_SHORTCUT_URL` (or `FALLBACK_SHORTCUT_URL` in `src/lib/siri.ts`); until then the screen shows the build-once steps.
 
@@ -122,3 +122,4 @@ Corrections to the Carbon handoff above, checked against the code and production
 - **Haptics:** `useHaptic` falls back on iOS to clicking a hidden `<input type=checkbox switch>` label (iOS 18+ plays the system haptic).
 - **Tips:** `<Tip id>` from `components/Tip.tsx`, dismissed for good per device (`larder.tip.<id>`).
 - **Drags (v1.6.1):** row swipes (`ItemRow` `paint()`) and sheet drags (`useSheet` grabber) write `transform` straight to the element in `requestAnimationFrame`; never put per-move drag positions in React state.
+- **Bottom strip, root cause (v1.6.2):** a `position: fixed` `<html>`/`<body>` is held to the small viewport (812 of 874pt) in an installed iPhone app. `html, body` are now static with `overflow: hidden`, and `#root` (still fixed) is sized from `innerHeight`. Never make `html`/`body` fixed again. `/screen-check` stays until the user confirms on device.

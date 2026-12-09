@@ -20,13 +20,12 @@
 const KEYBOARD_MIN_PX = 120
 
 /**
- * The layout height. Some installed iPhone apps (iOS 26) get a layout a status
- * bar shorter than the screen and nothing paints below it; sizing #root to the
- * screen there only pushed the add bar into the unpainted strip. Under study
- * with /screen-check.
+ * The full window height. With <html> no longer position: fixed, innerHeight
+ * is the whole screen in an installed iPhone app (874 on a 17 Pro), where the
+ * fixed <html> used to measure a status bar short.
  */
 function fullHeight(): number {
-  return Math.round(document.documentElement.getBoundingClientRect().height)
+  return Math.round(window.innerHeight || document.documentElement.getBoundingClientRect().height)
 }
 
 export function startViewportFit(): void {
@@ -43,10 +42,7 @@ export function startViewportFit(): void {
     if (viewport && Math.abs(viewport.scale - 1) > 0.01) return
     const visible = Math.round(viewport ? viewport.height : window.innerHeight)
     const keyboardOpen = window.innerHeight - visible > KEYBOARD_MIN_PX
-    // With no keyboard, fill the whole screen. Installed iOS apps can report a
-    // visual viewport (and innerHeight) a status bar shorter than the screen,
-    // which left an empty strip at the bottom; <html> is fixed to the full
-    // screen, so its height is the one to trust.
+    // With no keyboard, fill the whole window.
     const height = keyboardOpen ? visible : fullHeight()
     const top = keyboardOpen ? Math.max(0, Math.round(viewport ? viewport.offsetTop : 0)) : 0
     if (height !== lastHeight) {

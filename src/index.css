@@ -30,13 +30,17 @@
   /* The document never scrolls, bounces or gets dragged: every screen scrolls
      inside its own .scroll-y region. This is what stops the whole app sliding
      around on iOS when you drag or when the keyboard opens. */
+  /* Not position: fixed. On an installed iPhone app (iOS 18.7, iPhone 17 Pro)
+     a fixed <html> is held to the small viewport (812 of 874pt), which left a
+     dead strip along the bottom. /screen-check showed normal layout gets the
+     full 874. The document still can't scroll: it's clipped here, scroll is
+     reset in viewportFit.ts, and #root itself is fixed. */
   html,
   body {
-    position: fixed;
-    inset: 0;
     width: 100%;
     height: 100%;
     overflow: hidden;
+    overscroll-behavior: none;
   }
 
   html {
