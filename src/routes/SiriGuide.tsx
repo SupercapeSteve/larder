@@ -344,7 +344,7 @@ function Tap() {
   return (
     <span className="sg-tap">
       <span className="sg-ripple" />
-      <Pointer className="h-5 w-5 drop-shadow" />
+      <Pointer className="h-5 w-5" />
     </span>
   )
 }
@@ -458,8 +458,12 @@ const GUIDE_CSS = `
 @keyframes sg-spin { to { rotate: 360deg; } }
 @keyframes sg-pulse { 50% { scale: 1.12; } }
 
-.sg-tap { position: absolute; right: 14%; bottom: -10px; color: #fff; animation: sg-press 2.4s ease-in-out infinite; }
+.sg-tap { position: absolute; right: 14%; bottom: -10px; color: #111; animation: sg-press 2.4s ease-in-out infinite; }
+/* A white hand with a dark outline, like a real pointer: readable on the blue
+   Shortcuts button and on Larder's light card alike. */
+.sg-tap svg { fill: #fff; stroke: #111; stroke-width: 1.75; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
 .sg-ripple { position: absolute; left: 2px; top: -2px; width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.55);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.18);
   animation: sg-ripple 2.4s ease-out infinite; }
 @keyframes sg-press { 0%, 100% { transform: translate(6px, 8px); } 40%, 55% { transform: translate(0, 0) scale(.92); } }
 @keyframes sg-ripple { 0%, 40% { transform: scale(0); opacity: 0; } 45% { opacity: .9; } 80%, 100% { transform: scale(2.6); opacity: 0; } }
