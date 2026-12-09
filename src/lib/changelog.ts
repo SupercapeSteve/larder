@@ -27,6 +27,16 @@ export const highlightImportance = (h: Highlight): Importance => (typeof h === '
 
 export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: '1.5.2',
+    date: 'December 2026',
+    title: 'Edge to edge',
+    summary: 'The app fills the whole screen, and nothing hides under the status bar.',
+    highlights: [
+      { text: 'Pop-up sheets stop below the status bar, so their titles and close buttons are never blurred or out of reach.', importance: 2 },
+      { text: 'The installed app now reaches the bottom of the screen, and content fades out softly at the bottom edge instead of being cut off.', importance: 2 },
+    ],
+  },
+  {
     version: '1.5.1',
     date: 'December 2026',
     title: 'A fresh coat of paint',

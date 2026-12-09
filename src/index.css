@@ -395,3 +395,26 @@ html[data-nav='fade']::view-transition-new(root) { animation: 200ms ease-out bot
 .nav-row { transition: background-color 140ms ease; }
 .nav-row:active { background: rgb(var(--c-100)); }
 .dark .nav-row:active { background: rgb(var(--c-800)); }
+
+/* ── Edges ─────────────────────────────────────────────────────────────────
+   Sheets stop below the status bar: iPhones blur that strip, and anything
+   under it (a title, a close button) can't be read or tapped. */
+.sheet-frame { padding-top: calc(var(--sa-top) + 0.5rem); }
+.sheet-frame > [aria-modal='true'] { max-height: 100%; }
+
+/* Scrolling content fades out at the bottom edge instead of being cut off. */
+.sheet-frame > [aria-modal='true'].scroll-y {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25rem), transparent);
+}
+.shell-fade {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; pointer-events: none;
+  height: calc(var(--sa-bottom) + 2rem);
+  background: linear-gradient(to bottom, rgb(var(--c-50) / 0), rgb(var(--c-50)) 85%);
+}
+.dark .shell-fade { background: linear-gradient(to bottom, rgb(var(--c-950) / 0), rgb(var(--c-950)) 85%); }
+.shell-footer::before {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 1.25rem; pointer-events: none;
+  background: linear-gradient(to bottom, rgb(var(--c-50) / 0), rgb(var(--c-50)));
+}
+.dark .shell-footer::before { background: linear-gradient(to bottom, rgb(var(--c-950) / 0), rgb(var(--c-950))); }

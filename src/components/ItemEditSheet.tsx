@@ -93,7 +93,7 @@ export function ItemEditSheet({
   }
 
   return (
-    <div className="safe-x fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+    <div className="sheet-frame safe-x fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <button
         type="button"
         aria-label="Close"

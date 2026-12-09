@@ -19,6 +19,22 @@
 /** Anything smaller is browser chrome settling, not a keyboard. */
 const KEYBOARD_MIN_PX = 120
 
+/**
+ * The whole screen. An installed iOS app has no browser chrome, yet newer
+ * iPhones can give it a layout a status bar shorter than the screen, which
+ * left an empty strip along the bottom. There, the screen size is the truth.
+ * Only a small shortfall is corrected, so iPad split view (a genuinely smaller
+ * window) is left alone.
+ */
+function fullHeight(): number {
+  const measured = Math.round(document.documentElement.getBoundingClientRect().height)
+  const standaloneIOS = (navigator as Navigator & { standalone?: boolean }).standalone === true
+  if (!standaloneIOS) return measured
+  const portrait = window.matchMedia('(orientation: portrait)').matches
+  const screenHeight = Math.round(portrait ? screen.height : screen.width)
+  return screenHeight > measured && screenHeight - measured <= 90 ? screenHeight : measured
+}
+
 export function startViewportFit(): void {
   const root = document.documentElement
   const viewport = window.visualViewport
@@ -37,7 +53,7 @@ export function startViewportFit(): void {
     // visual viewport (and innerHeight) a status bar shorter than the screen,
     // which left an empty strip at the bottom; <html> is fixed to the full
     // screen, so its height is the one to trust.
-    const height = keyboardOpen ? visible : Math.round(root.getBoundingClientRect().height)
+    const height = keyboardOpen ? visible : fullHeight()
     const top = keyboardOpen ? Math.max(0, Math.round(viewport ? viewport.offsetTop : 0)) : 0
     if (height !== lastHeight) {
       root.style.setProperty('--app-height', `${height}px`)

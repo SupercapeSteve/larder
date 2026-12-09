@@ -83,7 +83,7 @@ export function WhatsNewModal() {
   const more = since.changes.length - shown.length
 
   return (
-    <div className="safe-x fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+    <div className="sheet-frame safe-x fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       {/* Clicking anywhere outside the card dismisses immediately. */}
       <button
         type="button"

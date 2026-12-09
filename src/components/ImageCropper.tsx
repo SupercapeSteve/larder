@@ -252,7 +252,7 @@ export function ImageCropper({ file, busy = false, onCancel, onConfirm }: ImageC
   const height = image ? image.naturalHeight * scale : 0
 
   return (
-    <div className="safe-x fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+    <div className="sheet-frame safe-x fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <button
         type="button"
         aria-label="Cancel"

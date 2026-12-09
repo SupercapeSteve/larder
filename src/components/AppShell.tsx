@@ -74,7 +74,7 @@ export function AppShell({ header, footer, wide = false, children }: AppShellPro
   return (
     // #root is already sized to the visible area above the keyboard (see
     // src/lib/viewportFit.ts), so the footer simply sits at the bottom.
-    <div className="flex h-full min-h-0 w-full flex-col bg-larder-50 dark:bg-larder-950">
+    <div className="relative flex h-full min-h-0 w-full flex-col bg-larder-50 dark:bg-larder-950">
       {header ? (
         <header className="shell-header safe-top safe-x sticky top-0 z-20 shrink-0 border-b border-larder-200 bg-larder-50/85 backdrop-blur-xl dark:border-larder-800 dark:bg-larder-950/85">
           <div className={widthClass}>{header}</div>
@@ -88,11 +88,15 @@ export function AppShell({ header, footer, wide = false, children }: AppShellPro
         </div>
       </main>
 
+      {/* Without a footer, content fades out at the bottom edge rather than
+          being sliced off by the screen corner. */}
+      {footer ? null : <div aria-hidden className="shell-fade" />}
+
       {footer ? (
         <footer
           // shell-footer drops the home-indicator inset while the keyboard is
           // up, or the bar would float above the keys.
-          className="shell-footer safe-x sticky bottom-0 z-20 shrink-0 border-t border-larder-200 bg-larder-50/95 backdrop-blur-xl dark:border-larder-800 dark:bg-larder-950/95"
+          className="shell-footer safe-x sticky bottom-0 z-20 shrink-0 bg-larder-50 dark:bg-larder-950"
         >
           <div className={`shell-footer-inner ${widthClass}`}>{footer}</div>
         </footer>

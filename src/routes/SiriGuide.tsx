@@ -10,7 +10,6 @@ import {
   KeyRound,
   ListChecks,
   Mic,
-  Pointer,
   RotateCcw,
   ShieldCheck,
   ShoppingCart,
@@ -344,7 +343,11 @@ function Tap() {
   return (
     <span className="sg-tap">
       <span className="sg-ripple" />
-      <Pointer className="h-5 w-5" />
+      {/* One closed outline, so it fills solid (the icon-font hand is several
+          separate strokes and filled with gaps between the fingers). */}
+      <svg viewBox="0 0 24 24" className="h-5 w-5" strokeLinejoin="round" strokeLinecap="round">
+        <path d="M9 2.5c1.1 0 2 .9 2 2V10l.3-.1c1-.3 2 .1 2.4 1l.2.4.4-.2c1-.4 2.1 0 2.5 1l.1.3.3-.1c1-.3 2.1.3 2.3 1.4L20 19c.3 2-1.2 3.5-3.2 3.5h-5.3c-1 0-1.9-.5-2.5-1.3l-3.9-5.1c-.6-.8-.5-1.9.3-2.5.8-.6 1.9-.5 2.5.2L7 12.5v-8c0-1.1.9-2 2-2z" />
+      </svg>
     </span>
   )
 }
