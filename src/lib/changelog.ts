@@ -6,23 +6,43 @@
 
 export const LAST_SEEN_VERSION_KEY = 'lastSeenVersion'
 
+/**
+ * How much a change matters to someone opening the app:
+ * 3 = headline, 2 = noticeable (the default for a plain string),
+ * 1 = small touch, 0 = replaced by a later release (patch notes page only).
+ */
+export type Importance = 0 | 1 | 2 | 3
+export type Highlight = string | { text: string; importance: Importance }
+
 export type ReleaseNote = {
   version: string
   date: string
   title: string
   summary: string
-  highlights: readonly string[]
+  highlights: readonly Highlight[]
 }
 
+export const highlightText = (h: Highlight): string => (typeof h === 'string' ? h : h.text)
+export const highlightImportance = (h: Highlight): Importance => (typeof h === 'string' ? 2 : h.importance)
+
 export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
+  {
+    version: '1.4.2',
+    date: 'December 2026',
+    title: 'Catch up on what you missed',
+    summary: 'What’s new now covers every update since you last opened Larder.',
+    highlights: [
+      { text: 'Missed a few updates? What’s new now gathers all of them, biggest changes first.', importance: 1 },
+    ],
+  },
   {
     version: '1.4.1',
     date: 'December 2026',
     title: 'Proper iPhone-style motion',
     summary: 'Screens push and pop like an iPhone app, and ticking things off feels satisfying.',
     highlights: [
-      'Going into a screen slides it over the one you were on; going back slides it away again.',
-      'Ticking an item fills the circle and draws a line through it before it glides down to the basket. Tap again straight away to change your mind.',
+      { text: 'Going into a screen slides it over the one you were on; going back slides it away again.', importance: 3 },
+      { text: 'Ticking an item fills the circle and draws a line through it before it glides down to the basket. Tap again straight away to change your mind.', importance: 3 },
       'Settings → Siri now opens on the illustrated guide, with the Connect button right in it. The old build-it-yourself steps are gone.',
     ],
   },
@@ -32,11 +52,11 @@ export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
     title: 'Smoother everywhere',
     summary: 'Moving around Larder now feels like a native iPhone app.',
     highlights: [
-      'Screens slide in the direction you’re going, and back again when you return.',
-      'Sheets can be dragged down by their handle to close, spring back if you let go early, and slide away instead of vanishing.',
+      { text: 'Screens slide in the direction you’re going, and back again when you return.', importance: 0 },
+      { text: 'Sheets can be dragged down by their handle to close, spring back if you let go early, and slide away instead of vanishing.', importance: 3 },
       'Items glide into place when you add, tick off or bring them back, instead of the list jumping.',
       'Screens show their layout straight away while they load, instead of a spinner.',
-      'Buttons give a little when pressed. Siri now has an illustrated setup guide.',
+      { text: 'Buttons give a little when pressed. Siri now has an illustrated setup guide.', importance: 1 },
     ],
   },
   {
@@ -45,11 +65,11 @@ export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
     title: 'Smarter aisles, search and Siri',
     summary: 'Larder knows far more groceries, finds things as you type, and Siri is easier to set up.',
     highlights: [
-      'Knows around a thousand groceries and brands, copes with plurals and typos, and can tell chocolate milk (Dairy) from milk chocolate (Snacks).',
-      'Search finds things as you type, even misspelt (“bannana”), and you can search an aisle (“dairy”, “veg”) or a dish. Quick filters: Added by me, New today, From Siri.',
-      'Siri understands natural requests like “can you add milk and eggs to the list”, doesn’t add things twice, and puts ticked-off items back. Setup is now two taps and a paste.',
+      { text: 'Knows around a thousand groceries and brands, copes with plurals and typos, and can tell chocolate milk (Dairy) from milk chocolate (Snacks).', importance: 3 },
+      { text: 'Search finds things as you type, even misspelt (“bannana”), and you can search an aisle (“dairy”, “veg”) or a dish. Quick filters: Added by me, New today, From Siri.', importance: 3 },
+      { text: 'Siri understands natural requests like “can you add milk and eggs to the list”, doesn’t add things twice, and puts ticked-off items back.', importance: 3 },
       'On phones the app no longer slides around when you drag or open the keyboard, the add bar sits right on the keyboard, and swiping a row no longer fights scrolling.',
-      'Settings → Aisles can move anything filed in the wrong aisle in one tap.',
+      { text: 'Settings → Aisles can move anything filed in the wrong aisle in one tap.', importance: 1 },
     ],
   },
   {
@@ -115,3 +135,29 @@ export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
 ]
 
 export const CURRENT_VERSION = PATCH_NOTES[0].version
+
+/** Numeric semver compare: negative if a is older than b. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map(Number)
+  const pb = b.split('.').map(Number)
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0)
+    if (d !== 0) return d
+  }
+  return 0
+}
+
+export type SinceChange = { text: string; importance: Importance; version: string }
+
+/**
+ * Everything released after `seen`, most important first (newest first
+ * within the same importance). Replaced changes (importance 0) are left out.
+ */
+export function changesSince(seen: string): { releases: ReleaseNote[]; changes: SinceChange[] } {
+  const releases = PATCH_NOTES.filter((r) => compareVersions(r.version, seen) > 0)
+  const changes = releases
+    .flatMap((r) => r.highlights.map((h) => ({ text: highlightText(h), importance: highlightImportance(h), version: r.version })))
+    .filter((c) => c.importance > 0)
+    .sort((a, b) => b.importance - a.importance || compareVersions(b.version, a.version))
+  return { releases, changes }
+}

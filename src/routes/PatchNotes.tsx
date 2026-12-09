@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Check, Sparkles } from 'lucide-react'
 import { AppShell } from '@/components/AppShell'
-import { CURRENT_VERSION, LAST_SEEN_VERSION_KEY, PATCH_NOTES } from '@/lib/changelog'
+import { CURRENT_VERSION, LAST_SEEN_VERSION_KEY, PATCH_NOTES, highlightText } from '@/lib/changelog'
 import { writeLocal } from '@/lib/storage'
 import { useEffect } from 'react'
 
@@ -60,7 +60,7 @@ export default function PatchNotes() {
               <p className="mt-1 text-xs text-larder-600 dark:text-larder-400">{release.summary}</p>
 
               <ul className="mt-3.5 space-y-2 border-t border-larder-100 pt-3.5 text-sm text-larder-800 dark:border-larder-800 dark:text-larder-200">
-                {release.highlights.map((item) => (
+                {release.highlights.map(highlightText).map((item) => (
                   <li key={item} className="flex items-start gap-2.5">
                     <Check
                       className="mt-1 h-4 w-4 shrink-0 text-larder-600 dark:text-larder-400"

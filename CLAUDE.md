@@ -111,3 +111,4 @@ Corrections to the Carbon handoff above, checked against the code and production
 - **Lists:** `ref={animateList}` (`src/lib/listMotion.ts`, auto-animate) on item lists; paused while search or a quick view is active.
 - **Loading:** `FullPageSpinner` is a screen-shaped skeleton inside `AppShell`.
 - **Harness:** `/dev/motion` (DEV only, not in production builds) mounts sheets, rows and the skeleton with fake data, for checking motion without signing in.
+- **Patch notes:** tag each highlight with `importance` (3 headline, 2 default, 1 small, 0 replaced later). `WhatsNewModal` shows `changesSince(lastSeenVersion)`: every newer release merged, most important first.

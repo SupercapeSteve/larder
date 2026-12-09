@@ -4,7 +4,7 @@ import { Check, Sparkles, X } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { useScrollLock } from '@/hooks/useScrollLock'
 import { SheetGrabber, useSheet } from '@/components/sheet'
-import { CURRENT_VERSION, LAST_SEEN_VERSION_KEY, PATCH_NOTES } from '@/lib/changelog'
+import { changesSince, CURRENT_VERSION, LAST_SEEN_VERSION_KEY, type SinceChange } from '@/lib/changelog'
 import { readLocal, writeLocal } from '@/lib/storage'
 
 const AUTH_PATHS = new Set([
@@ -16,9 +16,14 @@ const AUTH_PATHS = new Set([
   '/patch-notes',
 ])
 
+/** Beyond this the card lists the count and points at the full notes. */
+const MAX_SHOWN = 8
+
 /**
- * Lightweight "What's new" card shown once after Larder updates to a new
- * version. Clicking anywhere outside on the backdrop, pressing Escape, or
+ * Lightweight "What's new" card shown once after Larder updates. It covers
+ * every release since this device last saw one, merged and ordered by how
+ * much each change matters, so someone who skipped a few updates sees the
+ * big things first. Clicking anywhere outside on the backdrop, pressing Escape, or
  * tapping Got it / × dismisses it immediately so it never gets in the way of
  * shopping.
  */
@@ -27,8 +32,7 @@ export function WhatsNewModal() {
   const location = useLocation()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
-
-  const latest = PATCH_NOTES[0]
+  const [since, setSince] = useState<{ from: string; count: number; changes: SinceChange[] } | null>(null)
 
   useEffect(() => {
     if (status !== 'signed-in') {
@@ -46,6 +50,12 @@ export function WhatsNewModal() {
       return
     }
 
+    const { releases, changes } = changesSince(seen)
+    if (changes.length === 0) {
+      writeLocal(LAST_SEEN_VERSION_KEY, CURRENT_VERSION)
+      return
+    }
+    setSince({ from: seen, count: releases.length, changes })
     const timer = setTimeout(() => setOpen(true), 450)
     return () => clearTimeout(timer)
   }, [status, location.pathname])
@@ -68,7 +78,9 @@ export function WhatsNewModal() {
 
   const sheet = useSheet(open, dismiss)
 
-  if (!sheet.mounted) return null
+  if (!sheet.mounted || !since) return null
+  const shown = since.changes.slice(0, MAX_SHOWN)
+  const more = since.changes.length - shown.length
 
   return (
     <div className="safe-x fixed inset-0 z-50 flex items-end justify-center sm:items-center">
@@ -103,10 +115,14 @@ export function WhatsNewModal() {
                   What’s new in Larder
                 </h2>
                 <span className="rounded-full bg-larder-100 px-2 py-0.5 text-[11px] font-semibold text-larder-700 dark:bg-larder-800 dark:text-larder-300">
-                  v{latest.version}
+                  v{CURRENT_VERSION}
                 </span>
               </div>
-              <p className="text-xs text-larder-600 dark:text-larder-400">{latest.title}</p>
+              <p className="text-xs text-larder-600 dark:text-larder-400">
+                {since.count === 1
+                  ? `Since v${since.from}`
+                  : `${since.count} updates since you last opened it (v${since.from})`}
+              </p>
             </div>
           </div>
 
@@ -121,16 +137,27 @@ export function WhatsNewModal() {
         </div>
 
         <ul className="mt-4 space-y-2.5 text-sm text-larder-800 dark:text-larder-200">
-          {latest.highlights.map((point) => (
-            <li key={point} className="flex items-start gap-2.5">
-              <Check
-                className="mt-1 h-4 w-4 shrink-0 text-larder-600 dark:text-larder-400"
-                strokeWidth={2.5}
-                aria-hidden
-              />
-              <span className="leading-snug">{point}</span>
+          {shown.map((change) => (
+            <li key={change.text} className="flex items-start gap-2.5">
+              {change.importance === 3 ? (
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" aria-hidden />
+              ) : (
+                <Check
+                  className="mt-1 h-4 w-4 shrink-0 text-larder-600 dark:text-larder-400"
+                  strokeWidth={2.5}
+                  aria-hidden
+                />
+              )}
+              <span className={`leading-snug ${change.importance === 3 ? 'font-medium text-larder-950 dark:text-larder-50' : ''}`}>
+                {change.text}
+              </span>
             </li>
           ))}
+          {more > 0 ? (
+            <li className="pl-6 text-xs text-larder-500">
+              Plus {more} smaller {more === 1 ? 'change' : 'changes'} in the patch notes.
+            </li>
+          ) : null}
         </ul>
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
