@@ -11,10 +11,11 @@ import { useApiTokens, useCreateApiToken, useRevokeApiToken } from '@/hooks/useA
 import { can } from '@/lib/permissions'
 import { copyToClipboard } from '@/lib/clipboard'
 import { functionsBaseUrl } from '@/lib/env'
-import { deviceLabel, SIRI_PHRASE, SIRI_SHORTCUT_URL } from '@/lib/siri'
+import { connectShortcutUrl, deviceLabel, SIRI_PHRASE, SIRI_SHORTCUT_URL } from '@/lib/siri'
 import type { ApiToken } from '@/types/database'
 
 const ENDPOINT = `${functionsBaseUrl}/siri`
+const SHORTCUT_NAME_LABEL = 'Add To Larder'
 
 export default function SiriSettings() {
   const { householdId } = useParams<{ householdId: string }>()
@@ -54,21 +55,20 @@ export default function SiriSettings() {
     return ok
   }
 
-  function getKey() {
-    createToken.mutate(deviceLabel(), {
-      onSuccess: (result) => setMinted(result.plaintext),
-    })
-  }
-
-  async function copyKeyAndOpenShortcut() {
-    if (!minted) return
-    const ok = await copyToClipboard(minted)
-    if (!ok) {
-      showToast({ message: 'Couldn’t copy your key. Copy it by hand below.', tone: 'error' })
+  /** Makes a key (once per visit) and hands it straight to the shortcut. */
+  function connect() {
+    if (minted) {
+      setCopied(true)
+      window.location.href = connectShortcutUrl(minted)
       return
     }
-    setCopied(true)
-    if (SIRI_SHORTCUT_URL) window.location.href = SIRI_SHORTCUT_URL
+    createToken.mutate(deviceLabel(), {
+      onSuccess: (result) => {
+        setMinted(result.plaintext)
+        setCopied(true)
+        window.location.href = connectShortcutUrl(result.plaintext)
+      },
+    })
   }
 
   return (
@@ -117,52 +117,33 @@ export default function SiriSettings() {
               ) : null}
 
               <ol className="mt-5 space-y-4">
-                <Step number={1} done={minted !== null} title="Get your Siri key">
-                  {minted ? (
-                    <p className="text-xs text-larder-600 dark:text-larder-400">
-                      Ready. It’s only shown on this screen, so finish setting up before you leave.
-                    </p>
+                <Step number={1} done={false} title="Add the shortcut">
+                  {SIRI_SHORTCUT_URL ? (
+                    <a href={SIRI_SHORTCUT_URL} className="btn-secondary mt-2 w-full gap-2 min-[380px]:w-auto">
+                      <Mic className="h-4 w-4" aria-hidden />
+                      Get the shortcut
+                    </a>
                   ) : (
-                    <button
-                      type="button"
-                      className="btn-primary mt-2 w-full gap-2 min-[380px]:w-auto"
-                      disabled={createToken.isPending}
-                      onClick={getKey}
-                    >
-                      {createToken.isPending ? <Spinner /> : <KeyRound className="h-4 w-4" aria-hidden />}
-                      Get my key
-                    </button>
+                    <p className="text-xs text-larder-600 dark:text-larder-400">
+                      Open the “{SHORTCUT_NAME_LABEL}” link someone in your household shared, and tap{' '}
+                      <em>Add Shortcut</em>.
+                    </p>
                   )}
                 </Step>
-
-                {SIRI_SHORTCUT_URL ? (
-                  <>
-                    <Step number={2} done={copied} title="Add the shortcut">
-                      <button
-                        type="button"
-                        className="btn-primary mt-2 w-full gap-2 min-[380px]:w-auto"
-                        disabled={!minted}
-                        onClick={() => void copyKeyAndOpenShortcut()}
-                      >
-                        <Copy className="h-4 w-4" aria-hidden />
-                        Copy key &amp; open Shortcuts
-                      </button>
-                    </Step>
-                    <Step number={3} done={false} title="Paste your key">
-                      <p className="text-xs text-larder-600 dark:text-larder-400">
-                        In Shortcuts, tap <em>Set Up Shortcut</em>, paste when it asks for your key,
-                        then tap <em>Add Shortcut</em>. That’s it.
-                      </p>
-                    </Step>
-                  </>
-                ) : (
-                  <Step number={2} done={false} title="Build the shortcut once">
-                    <p className="text-xs text-larder-600 dark:text-larder-400">
-                      The shared shortcut hasn’t been published yet. Build it on one iPhone with the
-                      steps below. Once it’s shared, everyone else sets up with two taps here.
-                    </p>
-                  </Step>
-                )}
+                <Step number={2} done={copied} title="Connect Siri">
+                  <button
+                    type="button"
+                    className="btn-primary mt-2 w-full gap-2 min-[380px]:w-auto"
+                    disabled={createToken.isPending}
+                    onClick={connect}
+                  >
+                    {createToken.isPending ? <Spinner /> : <KeyRound className="h-4 w-4" aria-hidden />}
+                    Connect Siri
+                  </button>
+                  <p className="mt-1.5 text-xs text-larder-600 dark:text-larder-400">
+                    Opens Shortcuts once to save your key. You’ll hear “Siri is connected”.
+                  </p>
+                </Step>
               </ol>
 
               {minted ? (
@@ -242,34 +223,37 @@ export default function SiriSettings() {
           </summary>
           <ol className="mt-3 list-decimal space-y-2.5 pl-5 text-sm text-larder-700 dark:text-larder-300">
             <li>
-              In Shortcuts, tap <em>+</em> and name the shortcut <strong>{SIRI_PHRASE}</strong>. The
-              name is what you say to Siri.
+              In Shortcuts, tap <em>+</em> and name it <strong>{SHORTCUT_NAME_LABEL}</strong>. The name
+              is what you say to Siri.
             </li>
             <li>
-              Add <em>Ask for Input</em>, type Text, prompt <em>What do you need?</em>
+              <em>If</em> <em>Shortcut Input</em> begins with <code className="font-mono">larder_</code>:
+              <em> Save File</em> (Shortcut Input) to <code className="font-mono">larder-key.txt</code>{' '}
+              with <em>Ask Where to Save</em> off and <em>Overwrite</em> on, then <em>Speak Text</em>{' '}
+              “Siri is connected”, then <em>Stop This Shortcut</em>. End If.
             </li>
             <li>
-              Add <em>Text</em> and paste your key into it.
+              <em>Get File</em> <code className="font-mono">larder-key.txt</code> with{' '}
+              <em>Error If Not Found</em> off.
             </li>
             <li>
-              Add <em>Get Contents of URL</em> with this URL:
+              <em>Ask for Input</em>, type Text, prompt <em>What do you need?</em>
+            </li>
+            <li>
+              <em>Get Contents of URL</em>:
               <CopyRow value={ENDPOINT} onCopy={() => void copy(ENDPOINT, 'URL')} />
               Method <code className="font-mono">POST</code>. Header{' '}
               <code className="font-mono">Authorization</code> = <code className="font-mono">Bearer </code>
-              followed by the <em>Text</em> from step 3. Request Body <em>JSON</em>:{' '}
+              + the <em>File</em> from step 3. Request Body <em>JSON</em>:{' '}
               <code className="font-mono">action</code> = <code className="font-mono">add</code>,{' '}
               <code className="font-mono">text</code> = <em>Provided Input</em>.
             </li>
             <li>
-              Add <em>Get Dictionary Value</em> for <code className="font-mono">spoken</code>, then{' '}
+              <em>Get Dictionary Value</em> for <code className="font-mono">spoken</code>, then{' '}
               <em>Speak Text</em>.
             </li>
             <li>
-              To share it with the household: if your iPhone offers import questions for the
-              shortcut, add one for the <em>Text</em> from step 3 (“Paste your Larder key”) and
-              clear your own key out of it. Then{' '}
-              <em>Share → Copy iCloud Link</em>, and set that link as the app’s{' '}
-              <code className="font-mono">VITE_SIRI_SHORTCUT_URL</code>.
+              It holds no key, so it’s safe to share: <em>Share → Copy iCloud Link</em>.
             </li>
           </ol>
           <p className="mt-3 text-xs text-larder-500">

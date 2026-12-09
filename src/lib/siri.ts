@@ -20,6 +20,18 @@ export const SIRI_SHORTCUT_URL =
 /** What to say. Shortcuts are triggered by their name. */
 export const SIRI_PHRASE = 'Add to Larder'
 
+/** The shortcut's exact name, used to run it from Larder. */
+export const SHORTCUT_NAME = 'Add To Larder'
+
+/**
+ * Runs the installed shortcut with the key as its input. The shortcut saves it
+ * to a file on the first run, so nobody copies or pastes anything. The link
+ * only goes to the Shortcuts app on the same phone, never over the network.
+ */
+export function connectShortcutUrl(key: string): string {
+  return `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}&input=text&text=${encodeURIComponent(key)}`
+}
+
 /** A label for a new key, so the list of keys says which phone is which. */
 export function deviceLabel(): string {
   const ua = navigator.userAgent
