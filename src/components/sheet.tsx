@@ -24,18 +24,26 @@ function reducedMotion(): boolean {
 export function useSheet(open: boolean, onClose: () => void) {
   const [mounted, setMounted] = useState(open)
   const [closing, setClosing] = useState(false)
-  const [drag, setDrag] = useState<number | null>(null)
   const closingRef = useRef(false)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
-  const track = useRef<{ startY: number; lastY: number; lastT: number; velocity: number } | null>(null)
+  // Dragging moves the panel directly, once per frame, without re-rendering
+  // the sheet (and everything in it) on every pointer move.
+  const track = useRef<{
+    panel: HTMLElement | null
+    startY: number
+    lastY: number
+    lastT: number
+    velocity: number
+    dy: number
+    frame: number
+  } | null>(null)
 
   // Follow `open` from outside: mount at once, unmount after the exit plays.
   useEffect(() => {
     if (open) {
       closingRef.current = false
       setClosing(false)
-      setDrag(null)
       setMounted(true)
       return
     }
@@ -55,16 +63,23 @@ export function useSheet(open: boolean, onClose: () => void) {
     if (closingRef.current) return
     closingRef.current = true
     setClosing(true)
-    setDrag(null)
     window.setTimeout(() => onCloseRef.current(), reducedMotion() ? 0 : EXIT_MS)
   }, [])
 
   const grabber = {
     onPointerDown(event: PointerEvent<HTMLDivElement>) {
       if (closingRef.current) return
-      event.currentTarget.setPointerCapture(event.pointerId)
-      track.current = { startY: event.clientY, lastY: event.clientY, lastT: event.timeStamp, velocity: 0 }
-      setDrag(0)
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId)
+      } catch {
+        // Pointer already gone; the drag still follows normal events.
+      }
+      const panel = event.currentTarget.closest<HTMLElement>('[aria-modal]')
+      if (panel) {
+        panel.style.transition = 'none'
+        panel.style.willChange = 'transform'
+      }
+      track.current = { panel, startY: event.clientY, lastY: event.clientY, lastT: event.timeStamp, velocity: 0, dy: 0, frame: 0 }
     },
     onPointerMove(event: PointerEvent<HTMLDivElement>) {
       const t = track.current
@@ -75,26 +90,42 @@ export function useSheet(open: boolean, onClose: () => void) {
       t.lastT = event.timeStamp
       const dy = event.clientY - t.startY
       // Past the top it resists, like iOS, instead of lifting off the bottom.
-      setDrag(dy >= 0 ? dy : -Math.sqrt(-dy) * 2)
+      t.dy = dy >= 0 ? dy : -Math.sqrt(-dy) * 2
+      if (t.frame === 0) {
+        t.frame = requestAnimationFrame(() => {
+          t.frame = 0
+          if (t.panel) t.panel.style.transform = `translate3d(0, ${t.dy}px, 0)`
+        })
+      }
     },
     onPointerUp(event: PointerEvent<HTMLDivElement>) {
       const t = track.current
       track.current = null
       if (!t) return
+      cancelAnimationFrame(t.frame)
       const dy = event.clientY - t.startY
-      if (dy > DISMISS_PX || (dy > 40 && t.velocity > DISMISS_VELOCITY)) close()
-      else setDrag(null)
+      const panel = t.panel
+      if (dy > DISMISS_PX || (dy > 40 && t.velocity > DISMISS_VELOCITY)) {
+        // Carry on from where the finger let go, straight off the screen.
+        if (panel) {
+          panel.style.transition = `transform ${EXIT_MS}ms cubic-bezier(0.32, 0.72, 0, 1)`
+          panel.style.transform = 'translate3d(0, 105%, 0)'
+        }
+        close()
+      } else {
+        settle(panel)
+      }
     },
     onPointerCancel() {
+      const t = track.current
       track.current = null
-      setDrag(null)
+      if (!t) return
+      cancelAnimationFrame(t.frame)
+      settle(t.panel)
     },
   }
 
-  let panelStyle: CSSProperties | undefined
-  if (drag !== null && !closing) {
-    panelStyle = { transform: `translateY(${drag}px)`, transition: 'none' }
-  }
+  const panelStyle: CSSProperties | undefined = undefined
 
   return {
     mounted: open || mounted,
@@ -102,9 +133,20 @@ export function useSheet(open: boolean, onClose: () => void) {
     close,
     grabber,
     panelStyle,
-    panelClass: closing ? 'sheet-closing' : drag === null ? 'sheet-settle' : '',
+    panelClass: closing ? 'sheet-closing' : 'sheet-settle',
     backdropClass: closing ? 'backdrop-closing' : '',
   }
+}
+
+/** Spring the panel back to rest after a drag that didn't dismiss it. */
+function settle(panel: HTMLElement | null) {
+  if (!panel) return
+  panel.style.transition = 'transform 360ms cubic-bezier(0.32, 0.72, 0, 1)'
+  panel.style.transform = ''
+  window.setTimeout(() => {
+    panel.style.transition = ''
+    panel.style.willChange = ''
+  }, 380)
 }
 
 export function SheetGrabber(props: ReturnType<typeof useSheet>['grabber']) {

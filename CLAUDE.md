@@ -121,3 +121,4 @@ Corrections to the Carbon handoff above, checked against the code and production
 - **Rows:** swipe right ticks/unticks (`canCheck`), swipe left deletes (`canEdit`).
 - **Haptics:** `useHaptic` falls back on iOS to clicking a hidden `<input type=checkbox switch>` label (iOS 18+ plays the system haptic).
 - **Tips:** `<Tip id>` from `components/Tip.tsx`, dismissed for good per device (`larder.tip.<id>`).
+- **Drags (v1.6.1):** row swipes (`ItemRow` `paint()`) and sheet drags (`useSheet` grabber) write `transform` straight to the element in `requestAnimationFrame`; never put per-move drag positions in React state.

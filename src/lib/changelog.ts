@@ -27,6 +27,15 @@ export const highlightImportance = (h: Highlight): Importance => (typeof h === '
 
 export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: '1.6.1',
+    date: 'December 2026',
+    title: 'Butter-smooth dragging',
+    summary: 'Swiping rows and dragging sheets now follow your finger smoothly.',
+    highlights: [
+      { text: 'Swiping rows and pulling sheets down now track your finger frame by frame, with no stutter.', importance: 2 },
+    ],
+  },
+  {
     version: '1.6.0',
     date: 'December 2026',
     title: 'Instant and swipeable',

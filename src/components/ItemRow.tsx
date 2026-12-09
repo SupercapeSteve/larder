@@ -62,8 +62,47 @@ export function ItemRow({
   const { preferences } = usePreferences()
   const haptic = useHaptic()
 
-  const [offset, setOffset] = useState(0)
-  const [swiping, setSwiping] = useState(false)
+  // The drag never goes through React state: re-rendering the row on every
+  // pointer move is what made swiping stutter. paint() writes the transform
+  // straight onto the elements, once per frame.
+  const offset = useRef(0)
+  const swiping = useRef(false)
+  const frame = useRef(0)
+  const rowRef = useRef<HTMLDivElement>(null)
+  const tickRef = useRef<HTMLDivElement>(null)
+  const deleteRef = useRef<HTMLDivElement>(null)
+
+  function paint() {
+    frame.current = 0
+    const x = offset.current
+    const row = rowRef.current
+    if (!row) return
+    const progress = Math.min(1, Math.abs(x) / SWIPE_TRIGGER_PX)
+    const ease = swiping.current ? 'none' : 'transform 260ms cubic-bezier(0.16, 1, 0.3, 1)'
+    row.style.transition = ease
+    row.style.transform = x === 0 ? '' : `translate3d(${x}px, 0, 0)`
+    for (const [panel, active, armedColor, color] of [
+      [tickRef.current, x > 0, '#16a34a', '#15803d'],
+      [deleteRef.current, x < 0, '#dc2626', '#b91c1c'],
+    ] as const) {
+      if (!panel) continue
+      panel.style.transition = swiping.current ? 'none' : 'opacity 200ms ease'
+      panel.style.opacity = active ? String(progress) : '0'
+      panel.style.backgroundColor = progress >= 1 ? armedColor : color
+      const icon = panel.firstElementChild as HTMLElement | null
+      if (icon) icon.style.transform = `scale(${0.8 + progress * 0.35})`
+    }
+  }
+
+  function setOffset(x: number) {
+    offset.current = x
+    if (frame.current === 0) frame.current = requestAnimationFrame(paint)
+  }
+  function setSwiping(on: boolean) {
+    swiping.current = on
+    if (rowRef.current) rowRef.current.style.willChange = on ? 'transform' : ''
+  }
+  useEffect(() => () => cancelAnimationFrame(frame.current), [])
   const [pressed, setPressed] = useState(false)
   const [justChecked, setJustChecked] = useState(false)
 
@@ -210,19 +249,20 @@ export function ItemRow({
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
 
-    const wasSwiping = swiping || axis.current === 'x'
+    const wasSwiping = swiping.current || axis.current === 'x'
     const scrolled = axis.current === 'y'
     axis.current = null
     setSwiping(false)
 
-    if (canEdit && offset <= -SWIPE_TRIGGER_PX) {
+    const released = offset.current
+    if (canEdit && released <= -SWIPE_TRIGGER_PX) {
       // Let it finish sliding out rather than vanishing mid-gesture.
       setOffset(-SWIPE_SOFT_MAX_PX)
       onDelete(item)
       return
     }
     setOffset(0)
-    if (canCheck && offset >= SWIPE_TRIGGER_PX) {
+    if (canCheck && released >= SWIPE_TRIGGER_PX) {
       // Swiped right: the row springs back and ticks (or unticks) in place.
       gestureHandled.current = true
       toggle()
@@ -258,51 +298,43 @@ export function ItemRow({
         ? `Added by ${addedBy.displayName}`
         : null
 
-  const progress = Math.min(1, Math.abs(offset) / SWIPE_TRIGGER_PX)
-  const willDelete = offset <= -SWIPE_TRIGGER_PX
-  const willTick = offset >= SWIPE_TRIGGER_PX
 
   const hasMeta = Boolean(item.note || attribution || item.source === 'siri' || sublists.length > 0)
 
   return (
     <li className="relative overflow-hidden">
       {/* Revealed behind the row as it slides away. */}
-      {canCheck && offset > 0 ? (
+      {canCheck ? (
         <div
+          ref={tickRef}
           aria-hidden
-          className="absolute inset-y-0 left-0 flex items-center justify-center transition-colors"
-          style={{
-            width: SWIPE_SOFT_MAX_PX,
-            backgroundColor: willTick ? '#16a34a' : '#15803d',
-            opacity: progress,
-          }}
+          className="absolute inset-y-0 left-0 flex items-center justify-center"
+          style={{ width: SWIPE_SOFT_MAX_PX, opacity: 0, backgroundColor: '#15803d' }}
         >
-          {checked ? (
-            <RotateCcw className="h-5 w-5 text-white" style={{ transform: `scale(${0.8 + progress * 0.35})` }} aria-hidden />
-          ) : (
-            <Check className="h-5 w-5 text-white" strokeWidth={3} style={{ transform: `scale(${0.8 + progress * 0.35})` }} aria-hidden />
-          )}
+          <span className="flex">
+            {checked ? (
+              <RotateCcw className="h-5 w-5 text-white" aria-hidden />
+            ) : (
+              <Check className="h-5 w-5 text-white" strokeWidth={3} aria-hidden />
+            )}
+          </span>
         </div>
       ) : null}
-      {canEdit && offset < 0 ? (
+      {canEdit ? (
         <div
+          ref={deleteRef}
           aria-hidden
-          className="absolute inset-y-0 right-0 flex items-center justify-center transition-colors"
-          style={{
-            width: SWIPE_SOFT_MAX_PX,
-            backgroundColor: willDelete ? '#dc2626' : '#b91c1c',
-            opacity: progress,
-          }}
+          className="absolute inset-y-0 right-0 flex items-center justify-center"
+          style={{ width: SWIPE_SOFT_MAX_PX, opacity: 0, backgroundColor: '#b91c1c' }}
         >
-          <Trash2
-            className="h-5 w-5 text-white transition-transform"
-            style={{ transform: `scale(${0.8 + progress * 0.35})` }}
-            aria-hidden
-          />
+          <span className="flex">
+            <Trash2 className="h-5 w-5 text-white" aria-hidden />
+          </span>
         </div>
       ) : null}
 
       <div
+        ref={rowRef}
         role="group"
         className={`pressable relative flex touch-pan-y items-center gap-2 min-[360px]:gap-3 ${
           pressed ? 'bg-larder-100 dark:bg-larder-800' : 'bg-white dark:bg-larder-900'
@@ -310,8 +342,6 @@ export function ItemRow({
         style={{
           paddingLeft: 12,
           paddingRight: canEdit ? 8 : 12,
-          transform: `translateX(${offset}px)`,
-          transition: swiping ? 'none' : 'transform 260ms cubic-bezier(0.16, 1, 0.3, 1)',
         }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
