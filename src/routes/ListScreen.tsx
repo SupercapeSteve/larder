@@ -17,6 +17,7 @@ import {
 import { Avatar } from '@/components/Avatar'
 import { StaplesSheet } from '@/components/StaplesSheet'
 import { SublistSheet, type SublistFormSubmit } from '@/components/SublistSheet'
+import { itemMatcher } from '@/lib/search'
 import { useAuth, useProfile } from '@/hooks/useAuth'
 import { useForgetStaple, usePurchaseHistory } from '@/hooks/usePurchaseHistory'
 import { AppShell } from '@/components/AppShell'
@@ -67,6 +68,15 @@ import { LAST_HOUSEHOLD_KEY, writeLocal } from '@/lib/storage'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Item, Sublist } from '@/types/database'
 
+type QuickView = 'all' | 'mine' | 'siri' | 'today'
+
+const QUICK_VIEWS: ReadonlyArray<{ id: QuickView; label: string }> = [
+  { id: 'all', label: 'Everything' },
+  { id: 'mine', label: 'Added by me' },
+  { id: 'today', label: 'New today' },
+  { id: 'siri', label: 'From Siri' },
+]
+
 export default function ListScreen() {
   const { householdId } = useParams<{ householdId: string }>()
   const queryClient = useQueryClient()
@@ -105,6 +115,7 @@ export default function ListScreen() {
   const restoreSublistLinks = useRestoreSublistLinks(listId)
 
   const [query, setQuery] = useState('')
+  const [view, setView] = useState<QuickView>('all')
   const [activeSublistId, setActiveSublistId] = useState<string | null>(null)
   const [sublistModal, setSublistModal] = useState<
     { open: false } | { open: true; sublist: Sublist | null; seedItem: Item | null }
@@ -185,16 +196,46 @@ export default function ListScreen() {
     return allItems.filter((i) => memberIds.has(i.id))
   }, [allItems, activeSublist, itemIdsBySublist])
 
+  // Quick views and search narrow what is shown, like search always has.
+  const viewCounts = useMemo(() => {
+    const dayAgo = Date.now() - 24 * 60 * 60 * 1000
+    const myId = user?.id ?? null
+    return {
+      all: scopedItems.length,
+      mine: myId ? scopedItems.filter((i) => i.added_by === myId).length : 0,
+      siri: scopedItems.filter((i) => i.source === 'siri').length,
+      today: scopedItems.filter((i) => Date.parse(i.created_at) >= dayAgo).length,
+    } satisfies Record<QuickView, number>
+  }, [scopedItems, user?.id])
+
   const items = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (q.length === 0) return scopedItems
-    return scopedItems.filter(
-      (i) =>
-        i.name.toLowerCase().includes(q) ||
-        (i.note ?? '').toLowerCase().includes(q) ||
-        (i.category ?? '').toLowerCase().includes(q),
+    const dayAgo = Date.now() - 24 * 60 * 60 * 1000
+    const inView = scopedItems.filter((i) =>
+      view === 'mine'
+        ? i.added_by === (user?.id ?? null)
+        : view === 'siri'
+          ? i.source === 'siri'
+          : view === 'today'
+            ? Date.parse(i.created_at) >= dayAgo
+            : true,
     )
-  }, [scopedItems, query])
+    const match = itemMatcher(query)
+    if (!match) return inView
+    return inView.filter(
+      (i) =>
+        match({
+          name: i.name,
+          note: i.note,
+          category: i.category,
+          quantity: i.quantity,
+          source: i.source,
+          dishes: (sublistsByItem.get(i.id) ?? []).map((sub) => sub.name),
+          addedBy: memberFor(i.added_by)?.displayName ?? null,
+        }) !== null,
+    )
+  }, [scopedItems, view, query, user?.id, sublistsByItem, memberFor])
+
+  const filtering = query.trim().length > 0 || view !== 'all'
 
   const onListNames = useMemo(() => {
     const basis = activeSublist ? scopedItems : allItems
@@ -705,15 +746,66 @@ export default function ListScreen() {
               />
               <input
                 type="search"
+                inputMode="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={activeSublist ? `Search ${activeSublist.name}…` : 'Search the list…'}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setQuery('')
+                }}
+                placeholder={activeSublist ? `Search ${activeSublist.name}…` : 'Search, or try “dairy” or “veg”'}
                 aria-label="Search the list"
-                className="field py-2 pl-9 text-sm"
+                className="field search-field py-2 pl-9 pr-10 text-sm"
               />
+              {query.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-larder-400 hover:text-larder-700 dark:hover:text-larder-200"
+                >
+                  <X className="h-4 w-4" aria-hidden />
+                </button>
+              ) : null}
             </div>
           ) : null}
         </div>
+
+        {showSearch ? (
+          <div
+            role="group"
+            aria-label="Quick filters"
+            className="scroll-x-pills -mx-1 flex items-center gap-1.5 px-1 py-0.5"
+          >
+            {QUICK_VIEWS.filter((v) => v.id === 'all' || viewCounts[v.id] > 0 || view === v.id).map((v) => {
+              const selected = view === v.id
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setView(selected && v.id !== 'all' ? 'all' : v.id)}
+                  className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors ${
+                    selected
+                      ? 'bg-larder-200 text-larder-900 dark:bg-larder-700 dark:text-larder-50'
+                      : 'text-larder-600 hover:bg-larder-100 dark:text-larder-400 dark:hover:bg-larder-800'
+                  }`}
+                >
+                  {v.label}
+                  <span className="text-[11px] opacity-70">{viewCounts[v.id]}</span>
+                </button>
+              )
+            })}
+            {filtering ? (
+              <span className="ml-auto shrink-0 pl-2 text-[11px] text-larder-500" aria-live="polite">
+                Showing {items.length} of {scopedItems.length}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
 
         {/* ── Active sub-list context card ───────────────────────────────── */}
         {activeSublist ? (
@@ -872,9 +964,19 @@ export default function ListScreen() {
       {toolbar}
 
       {scopedItems.length > 0 && items.length === 0 ? (
-        <p className="py-12 text-center text-sm text-larder-600 dark:text-larder-400">
-          Nothing matches “{query}”.
-        </p>
+        <div className="py-12 text-center text-sm text-larder-600 dark:text-larder-400">
+          <p>{query.trim() ? <>Nothing matches “{query.trim()}”.</> : 'Nothing here right now.'}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('')
+              setView('all')
+            }}
+            className="btn-ghost mt-2 text-sm"
+          >
+            Show everything
+          </button>
+        </div>
       ) : items.length === 0 ? (
         activeSublist ? (
           <SublistEmptyState

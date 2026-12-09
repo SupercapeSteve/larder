@@ -9,7 +9,6 @@ import {
   type ReactNode,
 } from 'react'
 import { X } from 'lucide-react'
-import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 
 export type ToastAction = {
   label: string
@@ -39,7 +38,6 @@ let nextId = 1
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const keyboardInset = useKeyboardInset()
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -75,15 +73,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {toast ? (
         <div
-          className="safe-x pointer-events-none fixed inset-x-0 z-50 flex justify-center px-3 pb-3 sm:px-4 sm:pb-4"
-          style={{
-            // Float above the iOS keyboard when open, and above the sticky add
-            // bar + home indicator when closed so rapid item entry isn't covered.
-            bottom:
-              keyboardInset > 0
-                ? `${keyboardInset + 64}px`
-                : 'calc(var(--sa-bottom) + 4.25rem)',
-          }}
+          // Above the add bar (and the keyboard, which #root already ends at),
+          // so rapid item entry is never covered. See .toast-anchor in index.css.
+          className="toast-anchor safe-x pointer-events-none fixed inset-x-0 z-50 flex justify-center px-3 pb-3 sm:px-4 sm:pb-4"
           role="status"
           aria-live="polite"
         >

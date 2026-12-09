@@ -1,6 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
-import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 
 type AppShellProps = {
   /** Sticky header content — sits below the status bar in standalone mode. */
@@ -24,7 +23,6 @@ type AppShellProps = {
 export function AppShell({ header, footer, wide = false, children }: AppShellProps) {
   const location = useLocation()
   const mainRef = useRef<HTMLElement>(null)
-  const keyboardInset = useKeyboardInset()
 
   const widthClass = wide
     ? 'mx-auto w-full max-w-2xl px-3 min-[380px]:px-4 sm:px-6 lg:max-w-5xl lg:px-8 xl:max-w-6xl 2xl:max-w-7xl'
@@ -37,11 +35,9 @@ export function AppShell({ header, footer, wide = false, children }: AppShellPro
   }, [location.pathname])
 
   return (
-    <div
-      className="flex h-full min-h-0 w-full flex-col bg-larder-50 dark:bg-larder-950"
-      // Shrink by exactly the keyboard's overlap so the footer rides above it.
-      style={keyboardInset > 0 ? { paddingBottom: keyboardInset } : undefined}
-    >
+    // #root is already sized to the visible area above the keyboard (see
+    // src/lib/viewportFit.ts), so the footer simply sits at the bottom.
+    <div className="flex h-full min-h-0 w-full flex-col bg-larder-50 dark:bg-larder-950">
       {header ? (
         <header className="shell-header safe-top safe-x sticky top-0 z-20 shrink-0 border-b border-larder-200 bg-larder-50/85 backdrop-blur-xl dark:border-larder-800 dark:bg-larder-950/85">
           <div className={widthClass}>{header}</div>
@@ -57,10 +53,9 @@ export function AppShell({ header, footer, wide = false, children }: AppShellPro
 
       {footer ? (
         <footer
-          className="safe-x sticky bottom-0 z-20 shrink-0 border-t border-larder-200 bg-larder-50/95 backdrop-blur-xl dark:border-larder-800 dark:bg-larder-950/95"
-          // The home indicator is irrelevant while the keyboard is up, and
-          // keeping its inset would float the bar above the keys.
-          style={{ paddingBottom: keyboardInset > 0 ? 0 : 'var(--sa-bottom)' }}
+          // shell-footer drops the home-indicator inset while the keyboard is
+          // up, or the bar would float above the keys.
+          className="shell-footer safe-x sticky bottom-0 z-20 shrink-0 border-t border-larder-200 bg-larder-50/95 backdrop-blur-xl dark:border-larder-800 dark:bg-larder-950/95"
         >
           <div className={`shell-footer-inner ${widthClass}`}>{footer}</div>
         </footer>

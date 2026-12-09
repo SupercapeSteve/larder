@@ -27,23 +27,34 @@
     --sa-right: env(safe-area-inset-right, 0px);
   }
 
+  /* The document never scrolls, bounces or gets dragged: every screen scrolls
+     inside its own .scroll-y region. This is what stops the whole app sliding
+     around on iOS when you drag or when the keyboard opens. */
   html,
-  body,
-  #root {
+  body {
+    position: fixed;
+    inset: 0;
+    width: 100%;
     height: 100%;
-    max-width: 100%;
-    /* Never allow horizontal page scroll on ultra-narrow viewports (watches,
-       folded cover screens, split-screen panes). `clip` preserves `sticky`. */
-    overflow-x: clip;
+    overflow: hidden;
   }
 
-  /* Dynamic viewport height. Safari's toolbar shrinks and grows as you scroll,
-     and with plain `100%`/`100vh` the sticky add bar drifts under it or leaves
-     a gap. `dvh` tracks the real visible area across every aspect ratio. */
-  @supports (height: 100dvh) {
-    html {
-      height: 100dvh;
-    }
+  html {
+    /* iOS enlarges text when you rotate to landscape unless told not to. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* Sized to the *visible* area and moved with iOS's keyboard pan, both
+     published by src/lib/viewportFit.ts. Fixed-position sheets and toasts
+     inside it therefore fit above the keyboard too. */
+  #root {
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: var(--app-height, 100%);
+    max-width: 100%;
+    overflow: hidden;
+    transform: translateY(var(--app-top, 0px));
   }
 
   body {
@@ -103,6 +114,26 @@
   }
   .safe-bottom {
     padding-bottom: var(--sa-bottom);
+  }
+  .shell-footer {
+    padding-bottom: var(--sa-bottom);
+  }
+  /* The home indicator is hidden behind the keyboard, so its inset would only
+     float the add bar and sheet buttons above the keys. */
+  html[data-keyboard='open'] .shell-footer,
+  html[data-keyboard='open'] .safe-bottom {
+    padding-bottom: 0;
+  }
+  .toast-anchor {
+    bottom: calc(var(--sa-bottom) + 4.25rem);
+  }
+  html[data-keyboard='open'] .toast-anchor {
+    bottom: 4.25rem;
+  }
+  /* The list's search box has its own clear button. */
+  .search-field::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
   }
   .safe-x {
     padding-left: var(--sa-left);

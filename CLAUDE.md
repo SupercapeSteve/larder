@@ -94,3 +94,11 @@ Corrections to the Carbon handoff above, checked against the code and production
 - **Siri** only calls `notify` when the add succeeded, and keeps the isolate alive with `EdgeRuntime.waitUntil`.
 - **One version source:** `PATCH_NOTES[0]` in `src/lib/changelog.ts` (plus `package.json`). A first visit on a device no longer shows the What's New card.
 - **Supabase CLI:** `db push` now targets the local stack by default. Use `npx supabase db push --remote --yes`.
+
+## Claude — 2026-12-08 (v1.3.0)
+
+- **Item catalog is shared:** `supabase/functions/_shared/catalog.ts` (no imports, runs under Vite and Deno) is the only place items are recognised. `src/lib/categories.ts` re-exports from it and `tsconfig.app.json` includes the folder. Regression test: `npm run test:catalog`.
+- **Search:** `src/lib/search.ts` (`itemMatcher`). Quick views in `ListScreen` (`QuickView`) narrow what's shown, like search; they never change what is counted or cleared.
+- **Viewport:** the document is `position: fixed` and never scrolls. `src/lib/viewportFit.ts` sizes `#root` to the visual viewport (`--app-height`), shifts it by iOS's keyboard pan (`--app-top`) and sets `html[data-keyboard=open]`. Sheets use `max-h-[calc(var(--app-height,100dvh)-…)]`, never bare `100dvh`. `useKeyboardInset` was removed.
+- **Rows:** `ItemRow` locks each gesture to one axis after 10px; the press highlight waits 90ms.
+- **Siri:** the add handler strips request phrasing, de-duplicates against the list, restores ticked items and applies `category_rules`. Two-tap setup needs the shared shortcut's iCloud link in `VITE_SIRI_SHORTCUT_URL` (or `FALLBACK_SHORTCUT_URL` in `src/lib/siri.ts`); until then the screen shows the build-once steps.

@@ -11,6 +11,10 @@ const MOVE_TOLERANCE_PX = 8
 const LONG_PRESS_MS = 480
 /** iOS owns the left screen edge for its back gesture — don't fight it. */
 const EDGE_GUARD_PX = 24
+/** A finger has to travel this far before we decide it's a swipe or a scroll. */
+const AXIS_LOCK_PX = 10
+/** Highlight a press only once it's clearly not the start of a scroll. */
+const PRESS_HIGHLIGHT_DELAY_MS = 90
 
 export type RowMember = {
   displayName: string
@@ -62,6 +66,10 @@ export function ItemRow({
   const [justChecked, setJustChecked] = useState(false)
 
   const start = useRef<{ x: number; y: number } | null>(null)
+  // Decided once per gesture: 'x' is a swipe, 'y' belongs to the list scroll.
+  // Re-deciding on every move made rows wobble sideways while scrolling.
+  const axis = useRef<'x' | 'y' | null>(null)
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const gestureHandled = useRef(false)
   const armed = useRef(false)
@@ -84,7 +92,14 @@ export function ItemRow({
       clearTimeout(longPressTimer.current)
       longPressTimer.current = null
     }
+    if (pressTimer.current !== null) {
+      clearTimeout(pressTimer.current)
+      pressTimer.current = null
+    }
   }
+
+  // A row can unmount mid-press (ticked into another section, deleted live).
+  useEffect(() => () => cancelLongPress(), [])
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return
@@ -101,10 +116,13 @@ export function ItemRow({
     }
 
     start.current = { x: event.clientX, y: event.clientY }
+    axis.current = null
     gestureHandled.current = false
     armed.current = false
-    setPressed(true)
-    event.currentTarget.setPointerCapture(event.pointerId)
+    pressTimer.current = setTimeout(() => {
+      pressTimer.current = null
+      setPressed(true)
+    }, PRESS_HIGHLIGHT_DELAY_MS)
 
     if (canEdit) {
       longPressTimer.current = setTimeout(() => {
@@ -127,19 +145,21 @@ export function ItemRow({
       setPressed(false)
     }
 
-    if (!canEdit) return
-    // Vertical intent belongs to the scroller, not to us.
-    if (Math.abs(dy) > Math.abs(dx)) return
-    // Swipes beginning at the screen edge are the system back gesture.
-    if (start.current.x < EDGE_GUARD_PX) return
-    if (dx >= 0) {
-      setOffset(0)
-      setSwiping(false)
-      return
+    if (axis.current === null) {
+      if (Math.abs(dx) < AXIS_LOCK_PX && Math.abs(dy) < AXIS_LOCK_PX) return
+      // Clearly sideways and leftwards, not from the screen edge (that's the
+      // system back gesture): a swipe. Anything else is the list scrolling.
+      const sideways = Math.abs(dx) > Math.abs(dy) * 1.3
+      axis.current =
+        canEdit && sideways && dx < 0 && start.current.x >= EDGE_GUARD_PX ? 'x' : 'y'
+      if (axis.current === 'x') event.currentTarget.setPointerCapture(event.pointerId)
     }
+    if (axis.current !== 'x') return
 
+    // Start from where the lock happened so the row doesn't jump.
+    const travel = Math.min(0, dx + AXIS_LOCK_PX)
     setSwiping(true)
-    const next = damped(dx)
+    const next = damped(travel)
     // One tick the moment the row is far enough to delete, so you know before
     // you let go rather than after.
     if (!armed.current && Math.abs(next) >= SWIPE_TRIGGER_PX) {
@@ -162,7 +182,9 @@ export function ItemRow({
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
 
-    const wasSwiping = swiping
+    const wasSwiping = swiping || axis.current === 'x'
+    const scrolled = axis.current === 'y'
+    axis.current = null
     setSwiping(false)
 
     if (canEdit && Math.abs(offset) >= SWIPE_TRIGGER_PX) {
@@ -173,7 +195,7 @@ export function ItemRow({
     }
     setOffset(0)
 
-    if (gestureHandled.current || wasSwiping || !canCheck) return
+    if (gestureHandled.current || wasSwiping || scrolled || !canCheck) return
 
     const dx = Math.abs(event.clientX - origin.x)
     const dy = Math.abs(event.clientY - origin.y)
@@ -186,6 +208,7 @@ export function ItemRow({
   function onPointerCancel() {
     cancelLongPress()
     start.current = null
+    axis.current = null
     setPressed(false)
     setSwiping(false)
     setOffset(0)

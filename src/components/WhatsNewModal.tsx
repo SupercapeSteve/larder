@@ -81,7 +81,7 @@ export function WhatsNewModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="whats-new-title"
-        className="safe-bottom animate-sheet-in scroll-y relative max-h-[calc(100dvh-1rem)] w-full max-w-md rounded-t-3xl bg-white p-4 shadow-2xl min-[380px]:p-5 sm:m-3 sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl dark:bg-larder-900"
+        className="safe-bottom animate-sheet-in scroll-y relative max-h-[calc(var(--app-height,100dvh)-1rem)] w-full max-w-md rounded-t-3xl bg-white p-4 shadow-2xl min-[380px]:p-5 sm:m-3 sm:max-h-[calc(var(--app-height,100dvh)-2rem)] sm:rounded-2xl dark:bg-larder-900"
       >
         <div
           aria-hidden

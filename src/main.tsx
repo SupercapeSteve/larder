@@ -4,8 +4,10 @@ import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ConfigError } from '@/components/ConfigError'
 import { envError } from '@/lib/env'
 import { registerBusyCheck, startAppUpdater } from '@/lib/appUpdater'
+import { startViewportFit } from '@/lib/viewportFit'
 import '@/index.css'
 
+startViewportFit()
 startAppUpdater()
 
 const container = document.getElementById('root')

@@ -16,6 +16,19 @@ export type ReleaseNote = {
 
 export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: '1.3.0',
+    date: 'December 2026',
+    title: 'Smarter aisles, search and Siri',
+    summary: 'Larder knows far more groceries, finds things as you type, and Siri is easier to set up.',
+    highlights: [
+      'Knows around a thousand groceries and brands, copes with plurals and typos, and can tell chocolate milk (Dairy) from milk chocolate (Snacks).',
+      'Search finds things as you type, even misspelt (“bannana”), and you can search an aisle (“dairy”, “veg”) or a dish. Quick filters: Added by me, New today, From Siri.',
+      'Siri understands natural requests like “can you add milk and eggs to the list”, doesn’t add things twice, and puts ticked-off items back. Setup is now two taps and a paste.',
+      'On phones the app no longer slides around when you drag or open the keyboard, the add bar sits right on the keyboard, and swiping a row no longer fights scrolling.',
+      'Settings → Aisles can move anything filed in the wrong aisle in one tap.',
+    ],
+  },
+  {
     version: '1.2.2',
     date: 'December 2026',
     title: 'Safer updates and offline fixes',

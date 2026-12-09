@@ -264,7 +264,7 @@ export function ImageCropper({ file, busy = false, onCancel, onConfirm }: ImageC
         role="dialog"
         aria-modal="true"
         aria-labelledby="cropper-title"
-        className="safe-bottom animate-sheet-in scroll-y relative max-h-[calc(100dvh-0.75rem)] w-full max-w-md rounded-t-3xl bg-white p-4 shadow-2xl min-[380px]:p-5 sm:m-3 sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl dark:bg-larder-900"
+        className="safe-bottom animate-sheet-in scroll-y relative max-h-[calc(var(--app-height,100dvh)-0.75rem)] w-full max-w-md rounded-t-3xl bg-white p-4 shadow-2xl min-[380px]:p-5 sm:m-3 sm:max-h-[calc(var(--app-height,100dvh)-2rem)] sm:rounded-2xl dark:bg-larder-900"
       >
         <div
           aria-hidden
@@ -300,7 +300,7 @@ export function ImageCropper({ file, busy = false, onCancel, onConfirm }: ImageC
           onPointerCancel={endPointer}
           onWheel={onWheel}
           className="relative mx-auto aspect-square w-full cursor-grab touch-none select-none overflow-hidden rounded-2xl bg-larder-950 active:cursor-grabbing"
-          style={{ maxWidth: 'min(320px, 100%, max(140px, calc(100dvh - 15.5rem)))' }}
+          style={{ maxWidth: 'min(320px, 100%, max(140px, calc(var(--app-height, 100dvh) - 15.5rem)))' }}
         >
           {loading || !image ? (
             <div className="flex h-full items-center justify-center">

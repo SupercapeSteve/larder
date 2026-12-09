@@ -58,7 +58,7 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby="confirm-title"
         aria-describedby="confirm-body"
-        className="safe-bottom animate-dialog-in scroll-y relative m-2 max-h-[calc(100dvh-1rem)] w-full max-w-sm rounded-3xl bg-white p-4 shadow-2xl min-[380px]:m-3 min-[380px]:p-5 sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl dark:bg-larder-900"
+        className="safe-bottom animate-dialog-in scroll-y relative m-2 max-h-[calc(var(--app-height,100dvh)-1rem)] w-full max-w-sm rounded-3xl bg-white p-4 shadow-2xl min-[380px]:m-3 min-[380px]:p-5 sm:max-h-[calc(var(--app-height,100dvh)-2rem)] sm:rounded-2xl dark:bg-larder-900"
       >
         <h2 id="confirm-title" className="text-lg font-semibold text-larder-950 dark:text-larder-50">
           {title}
