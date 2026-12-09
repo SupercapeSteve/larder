@@ -52,6 +52,7 @@
     position: fixed;
     inset: 0 0 auto 0;
     height: var(--app-height, 100%);
+    overscroll-behavior: none;
     max-width: 100%;
     overflow: hidden;
     transform: translateY(var(--app-top, 0px));

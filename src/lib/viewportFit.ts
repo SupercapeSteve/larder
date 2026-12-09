@@ -31,8 +31,14 @@ export function startViewportFit(): void {
     // Pinch-zoom shrinks the visual viewport too. That isn't a keyboard, and
     // resizing the app under someone's fingers would be worse than useless.
     if (viewport && Math.abs(viewport.scale - 1) > 0.01) return
-    const height = Math.round(viewport ? viewport.height : window.innerHeight)
-    const top = Math.max(0, Math.round(viewport ? viewport.offsetTop : 0))
+    const visible = Math.round(viewport ? viewport.height : window.innerHeight)
+    const keyboardOpen = window.innerHeight - visible > KEYBOARD_MIN_PX
+    // With no keyboard, fill the whole screen. Installed iOS apps can report a
+    // visual viewport (and innerHeight) a status bar shorter than the screen,
+    // which left an empty strip at the bottom; <html> is fixed to the full
+    // screen, so its height is the one to trust.
+    const height = keyboardOpen ? visible : Math.round(root.getBoundingClientRect().height)
+    const top = keyboardOpen ? Math.max(0, Math.round(viewport ? viewport.offsetTop : 0)) : 0
     if (height !== lastHeight) {
       root.style.setProperty('--app-height', `${height}px`)
       lastHeight = height
@@ -41,7 +47,6 @@ export function startViewportFit(): void {
       root.style.setProperty('--app-top', `${top}px`)
       lastTop = top
     }
-    const keyboardOpen = window.innerHeight - height > KEYBOARD_MIN_PX
     if (keyboardOpen) root.dataset.keyboard = 'open'
     else delete root.dataset.keyboard
   }
@@ -65,4 +70,19 @@ export function startViewportFit(): void {
   window.addEventListener('scroll', () => {
     if (window.scrollY !== 0 || window.scrollX !== 0) window.scrollTo(0, 0)
   })
+
+  // Same for #root: it clips with overflow: hidden, but the browser can still
+  // scroll it to reveal a focused field or a #hash target, which shifts the
+  // whole app and leaves a gap. Only the screens inside it may scroll.
+  const app = document.getElementById('root')
+  document.addEventListener(
+    'scroll',
+    (event) => {
+      if (event.target === app && app && (app.scrollTop !== 0 || app.scrollLeft !== 0)) {
+        app.scrollTop = 0
+        app.scrollLeft = 0
+      }
+    },
+    true,
+  )
 }

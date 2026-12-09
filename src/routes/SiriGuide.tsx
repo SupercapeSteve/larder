@@ -85,12 +85,12 @@ export function SiriGuideBody({
                 it’s on the list for the whole household, with your name on it.
               </p>
               <div className="mt-6 flex flex-wrap gap-2">
-                <a href="#setup" className="sg-cta">
+                <button type="button" onClick={() => scrollToSection('setup')} className="sg-cta">
                   Set it up <ChevronDown className="h-4 w-4" aria-hidden />
-                </a>
-                <a href="#say" className="sg-cta-ghost">
+                </button>
+                <button type="button" onClick={() => scrollToSection('say')} className="sg-cta-ghost">
                   What can I say?
-                </a>
+                </button>
               </div>
             </div>
             <div className="justify-self-center">
@@ -242,6 +242,19 @@ export function SiriGuideBody({
       </div>
     </>
   )
+}
+
+/**
+ * Scrolls the screen (not the page: the document and #root never scroll) so
+ * a section sits just under the header. A #hash link would let the browser
+ * scroll the clipped app frame itself and break the layout.
+ */
+function scrollToSection(id: string) {
+  const main = document.getElementById('main')
+  const target = document.getElementById(id)
+  if (!main || !target) return
+  const top = target.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - 12
+  main.scrollTo({ top, behavior: 'smooth' })
 }
 
 // ── Layout pieces ───────────────────────────────────────────────────────────
