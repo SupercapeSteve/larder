@@ -461,11 +461,11 @@ const GUIDE_CSS = `
 @keyframes sg-spin { to { rotate: 360deg; } }
 @keyframes sg-pulse { 50% { scale: 1.12; } }
 
-.sg-tap { position: absolute; right: 14%; bottom: -10px; color: #111; animation: sg-press 2.4s ease-in-out infinite; }
+.sg-tap { position: absolute; left: calc(56% - 7.5px); top: calc(50% - 2.5px); display: block; width: 20px; height: 20px; transform-origin: 7.5px 2.5px; color: #111; animation: sg-press 2.4s ease-in-out infinite; }
 /* A white hand with a dark outline, like a real pointer: readable on the blue
    Shortcuts button and on Larder's light card alike. */
 .sg-tap svg { fill: #fff; stroke: #111; stroke-width: 1.75; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
-.sg-ripple { position: absolute; left: 2px; top: -2px; width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.55);
+.sg-ripple { position: absolute; left: -1.5px; top: -6.5px; width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.55);
   box-shadow: 0 0 0 1px rgba(0,0,0,.18);
   animation: sg-ripple 2.4s ease-out infinite; }
 @keyframes sg-press { 0%, 100% { transform: translate(6px, 8px); } 40%, 55% { transform: translate(0, 0) scale(.92); } }

@@ -20,19 +20,13 @@
 const KEYBOARD_MIN_PX = 120
 
 /**
- * The whole screen. An installed iOS app has no browser chrome, yet newer
- * iPhones can give it a layout a status bar shorter than the screen, which
- * left an empty strip along the bottom. There, the screen size is the truth.
- * Only a small shortfall is corrected, so iPad split view (a genuinely smaller
- * window) is left alone.
+ * The layout height. Some installed iPhone apps (iOS 26) get a layout a status
+ * bar shorter than the screen and nothing paints below it; sizing #root to the
+ * screen there only pushed the add bar into the unpainted strip. Under study
+ * with /screen-check.
  */
 function fullHeight(): number {
-  const measured = Math.round(document.documentElement.getBoundingClientRect().height)
-  const standaloneIOS = (navigator as Navigator & { standalone?: boolean }).standalone === true
-  if (!standaloneIOS) return measured
-  const portrait = window.matchMedia('(orientation: portrait)').matches
-  const screenHeight = Math.round(portrait ? screen.height : screen.width)
-  return screenHeight > measured && screenHeight - measured <= 90 ? screenHeight : measured
+  return Math.round(document.documentElement.getBoundingClientRect().height)
 }
 
 export function startViewportFit(): void {

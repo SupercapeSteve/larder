@@ -24,6 +24,7 @@ import Account from '@/routes/Account'
 import PatchNotes from '@/routes/PatchNotes'
 import NotFound from '@/routes/NotFound'
 import { SiriGuide } from '@/routes/SiriGuide'
+import { ScreenCheck } from '@/routes/ScreenCheck'
 import { lazy, Suspense } from 'react'
 
 const DevMotion = import.meta.env.DEV ? lazy(() => import('@/routes/DevMotion')) : null
@@ -59,6 +60,7 @@ export default function App() {
                   <Route path="/update-password" element={<UpdatePassword />} />
                   <Route path="/confirm" element={<Confirm />} />
                   <Route path="/siri-guide" element={<SiriGuide />} />
+                  <Route path="/screen-check" element={<ScreenCheck />} />
                   {DevMotion ? (
                     <Route path="/dev/motion" element={<Suspense fallback={null}><DevMotion /></Suspense>} />
                   ) : null}

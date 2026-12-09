@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Link } from '@/components/Link'
-import { ArrowLeft, Bell, Check, ChevronRight, Download, KeyRound, LogOut, Mail, Pencil, Sparkles, Trash2, Users } from 'lucide-react'
+import { ArrowLeft, Bell, Check, ChevronRight, Download, KeyRound, LogOut, Mail, Pencil, Ruler, Sparkles, Trash2, Users } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { CURRENT_VERSION, PATCH_NOTES } from '@/lib/changelog'
 import { usePushNotifications } from '@/hooks/usePushNotifications'
@@ -128,6 +128,19 @@ export default function Account() {
               onChange={(next) => setPreference('haptics', next)}
             />
           </SettingsSection>
+
+          {(navigator as Navigator & { standalone?: boolean }).standalone === true ? (
+            <Link
+              to="/screen-check"
+              className="card flex items-center gap-3 px-4 py-3.5 text-[0.9375rem] font-medium text-larder-950 transition-colors hover:bg-larder-100 dark:text-larder-50 dark:hover:bg-larder-800/70"
+            >
+              <span className="icon-tile tile-blue" aria-hidden>
+                <Ruler className="h-[18px] w-[18px]" />
+              </span>
+              <span className="flex-1">Screen check</span>
+              <ChevronRight className="h-4 w-4 text-larder-400" aria-hidden />
+            </Link>
+          ) : null}
 
           <NotificationsSection />
           <PrivacySection />

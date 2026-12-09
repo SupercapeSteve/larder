@@ -27,13 +27,23 @@ export const highlightImportance = (h: Highlight): Importance => (typeof h === '
 
 export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: '1.5.3',
+    date: 'December 2026',
+    title: 'Add bar back in view',
+    summary: 'The add bar sits fully on screen again on newer iPhones.',
+    highlights: [
+      { text: 'The add bar and sheet buttons are fully visible again on newer iPhones.', importance: 2 },
+      { text: 'The tap in the Siri guide lands right on the button.', importance: 1 },
+    ],
+  },
+  {
     version: '1.5.2',
     date: 'December 2026',
     title: 'Edge to edge',
     summary: 'The app fills the whole screen, and nothing hides under the status bar.',
     highlights: [
       { text: 'Pop-up sheets stop below the status bar, so their titles and close buttons are never blurred or out of reach.', importance: 2 },
-      { text: 'The installed app now reaches the bottom of the screen, and content fades out softly at the bottom edge instead of being cut off.', importance: 2 },
+      { text: 'Content fades out softly at the bottom edge instead of being cut off.', importance: 2 },
     ],
   },
   {

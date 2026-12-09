@@ -418,3 +418,10 @@ html[data-nav='fade']::view-transition-new(root) { animation: 200ms ease-out bot
   background: linear-gradient(to bottom, rgb(var(--c-50) / 0), rgb(var(--c-50)));
 }
 .dark .shell-footer::before { background: linear-gradient(to bottom, rgb(var(--c-950) / 0), rgb(var(--c-950))); }
+
+/* Screen check page (src/routes/ScreenCheck.tsx): drop the fixed app frame so
+   normal-flow content can be compared with fixed content. */
+html.screen-check, html.screen-check body, html.screen-check #root {
+  position: static !important; height: auto !important; overflow: visible !important;
+  transform: none !important; background: #d0109a !important;
+}
