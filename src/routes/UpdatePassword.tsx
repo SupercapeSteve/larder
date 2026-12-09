@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { Link } from '@/components/Link'
 import { AuthLayout } from '@/components/AuthLayout'
 import { ErrorBanner, FullPageSpinner, SubmitButton, SuccessBanner, TextField } from '@/components/ui'
 import {

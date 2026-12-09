@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from '@/components/Link'
 import {
   ArrowLeft,
   Car,
@@ -41,6 +41,33 @@ export function SiriGuide() {
         </div>
       }
     >
+      <SiriGuideBody
+        settingsPath={settingsPath}
+        connectAction={
+          <Link to={settingsPath} className="btn-primary w-full gap-2">
+            <KeyRound className="h-4 w-4" aria-hidden /> Open Siri settings
+          </Link>
+        }
+      />
+    </AppShell>
+  )
+}
+
+/**
+ * The guide itself. Settings → Siri renders it with a working Connect button
+ * and the device list; /siri-guide renders it for anyone with the link.
+ */
+export function SiriGuideBody({
+  settingsPath,
+  connectAction,
+  afterSetup,
+}: {
+  settingsPath: string
+  connectAction: ReactNode
+  afterSetup?: ReactNode
+}) {
+  return (
+    <>
       <style>{GUIDE_CSS}</style>
       <div className="space-y-10 py-6 pb-16 sm:space-y-14">
         {/* ── Hero ─────────────────────────────────────────────────────── */}
@@ -102,11 +129,7 @@ export function SiriGuide() {
               n={2}
               title="Connect Siri"
               phone={<ConnectScreen />}
-              action={
-                <Link to={settingsPath} className="btn-primary w-full gap-2">
-                  <KeyRound className="h-4 w-4" aria-hidden /> Open Siri settings
-                </Link>
-              }
+              action={connectAction}
             >
               In Larder, go to <strong>Settings → Siri</strong> and tap <strong>Connect Siri</strong>. Shortcuts opens for
               a second and says <em>“Siri is connected”</em>. If it asks for permission, tap <strong>Always Allow</strong>.
@@ -118,6 +141,8 @@ export function SiriGuide() {
             </StepCard>
           </ol>
         </section>
+
+        {afterSetup}
 
         {/* ── What to say ──────────────────────────────────────────────── */}
         <section id="say" className="scroll-mt-20">
@@ -215,7 +240,7 @@ export function SiriGuide() {
           </section>
         ) : null}
       </div>
-    </AppShell>
+    </>
   )
 }
 

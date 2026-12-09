@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from '@/components/Link'
 import { AuthLayout } from '@/components/AuthLayout'
 import { ErrorBanner, SubmitButton, SuccessBanner, TextField } from '@/components/ui'
 import { requestPasswordReset, validateEmail } from '@/lib/auth'

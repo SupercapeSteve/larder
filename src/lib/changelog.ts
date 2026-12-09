@@ -16,6 +16,17 @@ export type ReleaseNote = {
 
 export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: '1.4.1',
+    date: 'December 2026',
+    title: 'Proper iPhone-style motion',
+    summary: 'Screens push and pop like an iPhone app, and ticking things off feels satisfying.',
+    highlights: [
+      'Going into a screen slides it over the one you were on; going back slides it away again.',
+      'Ticking an item fills the circle and draws a line through it before it glides down to the basket. Tap again straight away to change your mind.',
+      'Settings → Siri now opens on the illustrated guide, with the Connect button right in it. The old build-it-yourself steps are gone.',
+    ],
+  },
+  {
     version: '1.4.0',
     date: 'December 2026',
     title: 'Smoother everywhere',

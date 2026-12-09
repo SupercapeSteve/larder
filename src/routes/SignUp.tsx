@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { Link } from '@/components/Link'
 import { AuthLayout } from '@/components/AuthLayout'
 import { ErrorBanner, SubmitButton, SuccessBanner, TextField } from '@/components/ui'
 import { MIN_PASSWORD_LENGTH, signUp, validateEmail, validatePassword } from '@/lib/auth'

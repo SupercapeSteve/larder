@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
+import { Link } from '@/components/Link'
 import { ArrowLeft, Sparkles, Trash2, Wand2 } from 'lucide-react'
 import { AppShell } from '@/components/AppShell'
 import { FullPageSpinner } from '@/components/ui'

@@ -1,4 +1,5 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { Link } from '@/components/Link'
 import { ChevronRight, Plus, ShoppingBasket, Users } from 'lucide-react'
 import { AppShell } from '@/components/AppShell'
 import { FullPageSpinner } from '@/components/ui'

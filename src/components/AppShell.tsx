@@ -1,19 +1,11 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 
-// ── Screen transitions ─────────────────────────────────────────────────────
-// Direction comes from how deep a screen sits, not from history: the header
-// back arrows are links (a PUSH), but going list → settings → aisles and back
-// should still slide the way iOS does.
-const DEPTH: [RegExp, number][] = [
-  [/^\/siri-guide$/, 4],
-  [/^\/h\/[^/]+\/(aisles|siri)$/, 3],
-  [/^\/patch-notes$/, 3],
-  [/^\/h\/[^/]+\/household$/, 2],
-  [/^\/(account|households)$/, 2],
-]
-const depthOf = (path: string) => DEPTH.find(([re]) => re.test(path))?.[1] ?? 1
+import { depthOf, recentViewTransition } from '@/lib/navDepth'
 
+// ── Screen transitions ─────────────────────────────────────────────────────
+// Links run a whole-screen view transition where the browser supports it
+// (see components/Link.tsx); this lighter slide covers everything else.
 type ScreenMotion = 'screen-forward' | 'screen-back' | 'screen-fade' | ''
 const motionByKey = new Map<string, ScreenMotion>()
 const shownKeys = new Set<string>()
@@ -23,6 +15,11 @@ function motionFor(key: string, path: string, pop: boolean): ScreenMotion {
   // A screen that has already appeared (e.g. its skeleton, now swapped for
   // content) doesn't slide in a second time.
   if (shownKeys.has(key)) return ''
+  if (recentViewTransition()) {
+    lastDepth = depthOf(path)
+    motionByKey.set(key, '')
+    return ''
+  }
   const known = motionByKey.get(key)
   if (known !== undefined) return known
   const depth = depthOf(path)

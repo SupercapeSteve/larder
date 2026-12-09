@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { Link } from '@/components/Link'
 import { AuthLayout } from '@/components/AuthLayout'
 import { ErrorBanner, FullPageSpinner, SuccessBanner } from '@/components/ui'
 import { consumeAuthTokensFromUrl } from '@/lib/auth'

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { Link } from '@/components/Link'
 import { Home, LogOut, Users } from 'lucide-react'
 import { AuthLayout } from '@/components/AuthLayout'
 import { ErrorBanner, SubmitButton, TextField } from '@/components/ui'

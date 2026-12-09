@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { Link } from '@/components/Link'
 import { ArrowLeft, Bell, Check, ChevronRight, Download, KeyRound, LogOut, Mail, Pencil, Sparkles, Trash2, Users } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { CURRENT_VERSION, PATCH_NOTES } from '@/lib/changelog'

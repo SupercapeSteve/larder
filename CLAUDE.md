@@ -105,8 +105,9 @@ Corrections to the Carbon handoff above, checked against the code and production
 
 ## Claude — 2026-12-08 (v1.4.0)
 
-- **Screen motion:** `AppShell` slides screens by route depth (`DEPTH` table), not history, because back arrows are links. Browser back/Safari swipe (POP) and screens that already appeared don't animate. Keyframes end at `transform: none` with no fill, or fixed sheets inside the page get the wrong containing block.
+- **Screen motion:** import `Link` from `@/components/Link`, not react-router-dom. It runs a view transition itself (the router's `viewTransition` option is dropped by nested `<Routes>`), with direction from `src/lib/navDepth.ts`, and commits with `flushSync` — so `BrowserRouter` must not use `v7_startTransition`. Where view transitions aren't supported, `AppShell` falls back to a short slide by route depth. Browser back/Safari swipe (POP) and screens that already appeared don't animate. Keyframes end at `transform: none` with no fill, or fixed sheets inside the page get the wrong containing block.
 - **Sheets:** every sheet uses `useSheet(open, onClose)` from `src/components/sheet.tsx` (exit animation on a timer, drag-to-dismiss from `SheetGrabber` only, input blocked while closing). New sheets should too. No `backdrop-blur` on sheet backdrops.
+- **Ticking:** `ItemRow` shows the tick in place for 420ms (`TICK_BEAT_MS`) before calling `onToggle`; a second tap in that window cancels.
 - **Lists:** `ref={animateList}` (`src/lib/listMotion.ts`, auto-animate) on item lists; paused while search or a quick view is active.
 - **Loading:** `FullPageSpinner` is a screen-shaped skeleton inside `AppShell`.
 - **Harness:** `/dev/motion` (DEV only, not in production builds) mounts sheets, rows and the skeleton with fake data, for checking motion without signing in.

@@ -12,6 +12,8 @@ const LONG_PRESS_MS = 480
 /** iOS owns the left screen edge for its back gesture — don't fight it. */
 const EDGE_GUARD_PX = 24
 /** A finger has to travel this far before we decide it's a swipe or a scroll. */
+const TICK_BEAT_MS = 420
+const UNTICK_BEAT_MS = 220
 const AXIS_LOCK_PX = 10
 /** Highlight a press only once it's clearly not the start of a scroll. */
 const PRESS_HIGHLIGHT_DELAY_MS = 90
@@ -75,17 +77,42 @@ export function ItemRow({
   const armed = useRef(false)
   const wasChecked = useRef(item.checked)
 
-  // A small flourish when an item gets ticked — it confirms the tap landed
-  // even though the row is about to move to another section.
-  useEffect(() => {
-    if (item.checked && !wasChecked.current) {
-      setJustChecked(true)
-      const timer = setTimeout(() => setJustChecked(false), 300)
-      wasChecked.current = item.checked
-      return () => clearTimeout(timer)
+  // Ticking plays out in place first (the circle fills, a line strikes
+  // through the name) and only then does the row glide to its new section.
+  // Moving instantly felt like the row was yanked away from under the finger.
+  // A second tap during the beat cancels it.
+  const [shownChecked, setShownChecked] = useState<boolean | null>(null)
+  const toggleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const checked = shownChecked ?? item.checked
+
+  function toggle() {
+    haptic(8)
+    if (toggleTimer.current) {
+      clearTimeout(toggleTimer.current)
+      toggleTimer.current = null
+      setShownChecked(null)
+      setJustChecked(false)
+      return
     }
+    const next = !item.checked
+    setShownChecked(next)
+    if (next) setJustChecked(true)
+    toggleTimer.current = setTimeout(() => {
+      toggleTimer.current = null
+      onToggle(item)
+    }, next ? TICK_BEAT_MS : UNTICK_BEAT_MS)
+  }
+
+  // Once the real value arrives (or changes elsewhere), stop overriding it.
+  useEffect(() => {
+    setShownChecked(null)
+    if (!item.checked) setJustChecked(false)
     wasChecked.current = item.checked
   }, [item.checked])
+
+  useEffect(() => () => {
+    if (toggleTimer.current) clearTimeout(toggleTimer.current)
+  }, [])
 
   function cancelLongPress() {
     if (longPressTimer.current !== null) {
@@ -199,10 +226,7 @@ export function ItemRow({
 
     const dx = Math.abs(event.clientX - origin.x)
     const dy = Math.abs(event.clientY - origin.y)
-    if (dx <= MOVE_TOLERANCE_PX && dy <= MOVE_TOLERANCE_PX) {
-      haptic(8)
-      onToggle(item)
-    }
+    if (dx <= MOVE_TOLERANCE_PX && dy <= MOVE_TOLERANCE_PX) toggle()
   }
 
   function onPointerCancel() {
@@ -275,11 +299,10 @@ export function ItemRow({
           onClick={(event) => {
             event.stopPropagation()
             if (!canCheck) return
-            haptic(8)
-            onToggle(item)
+            toggle()
           }}
-          aria-pressed={item.checked}
-          aria-label={`${item.checked ? 'Uncheck' : 'Check off'} ${item.name}`}
+          aria-pressed={checked}
+          aria-label={`${checked ? 'Uncheck' : 'Check off'} ${item.name}`}
           className="tap -ml-1.5 shrink-0 rounded-xl disabled:opacity-60"
         >
           <span
@@ -287,7 +310,7 @@ export function ItemRow({
             className={`flex h-[26px] w-[26px] items-center justify-center rounded-full border-2 ${
               justChecked ? 'animate-pop' : ''
             } ${
-              item.checked
+              checked
                 ? 'border-larder-600 bg-larder-600 text-white dark:border-larder-400 dark:bg-larder-400 dark:text-larder-950'
                 : 'border-larder-300 dark:border-larder-600'
             }`}
@@ -297,8 +320,8 @@ export function ItemRow({
               className="h-4 w-4"
               strokeWidth={3}
               style={{
-                opacity: item.checked ? 1 : 0,
-                transform: item.checked ? 'scale(1)' : 'scale(0.6)',
+                opacity: checked ? 1 : 0,
+                transform: checked ? 'scale(1)' : 'scale(0.6)',
                 transition: 'opacity 140ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1)',
               }}
             />
@@ -309,13 +332,11 @@ export function ItemRow({
           <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span
               className="min-w-0 max-w-full break-words text-[0.9375rem] leading-snug"
-              style={{
-                transition: 'opacity 160ms ease',
-                opacity: item.checked ? 0.45 : 1,
-                textDecoration: item.checked ? 'line-through' : 'none',
-              }}
             >
-              {item.name}
+              {/* Inline, so the strike line follows each wrapped line. */}
+              <span className="strike" data-on={checked}>
+                {item.name}
+              </span>
             </span>
             {item.quantity ? (
               <span className="max-w-full truncate rounded-md bg-larder-100 px-1.5 py-0.5 text-xs font-medium text-larder-700 dark:bg-larder-800 dark:text-larder-300">

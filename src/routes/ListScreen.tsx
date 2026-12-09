@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { animateList, pauseListMotion } from '@/lib/listMotion'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
+import { Link } from '@/components/Link'
 import {
   ChevronDown,
   Eye,

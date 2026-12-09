@@ -40,7 +40,9 @@ if (envError) {
           <QueryClientProvider client={queryClient}>
             {/* Opting into the v7 behaviours now keeps the console clean and
                 makes the eventual upgrade a version bump, not a project. */}
-            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            {/* No v7_startTransition: screen changes must commit synchronously
+                inside the view transition (see components/Link.tsx). */}
+            <BrowserRouter future={{ v7_relativeSplatPath: true }}>
               <App />
             </BrowserRouter>
           </QueryClientProvider>

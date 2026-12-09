@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link } from '@/components/Link'
 import { ShoppingBasket } from 'lucide-react'
 
 export default function NotFound() {
