@@ -7,7 +7,7 @@
  * VITE_SIRI_SHORTCUT_URL environment variable. It holds no personal data: on
  * import, Shortcuts asks each person to paste their own Larder key.
  */
-const FALLBACK_SHORTCUT_URL = ''
+const FALLBACK_SHORTCUT_URL = 'https://www.icloud.com/shortcuts/8857dfc212834d779690507bfd147cbc'
 
 function validShortcutUrl(value: string | undefined): string | null {
   const url = value?.trim() ?? ''
