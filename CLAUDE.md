@@ -114,3 +114,10 @@ Corrections to the Carbon handoff above, checked against the code and production
 - **Patch notes:** tag each highlight with `importance` (3 headline, 2 default, 1 small, 0 replaced later). `WhatsNewModal` shows `changesSince(lastSeenVersion)`: every newer release merged, most important first.
 - **Look:** screens open with `ScreenHero` and navigate with `NavGroup`/`NavRow` (coloured `icon-tile`s) from `components/settings.tsx`; gradients use the accent vars so they follow the user's colour. Never use `#hash` links: scroll `#main` instead (the app frame must not scroll). With no keyboard, `#root` is sized from `<html>`, not the visual viewport (iOS standalone reports it a status bar short).
 - **Edges:** sheet containers carry `sheet-frame` (padding below the status bar, panel `max-height: 100%`, bottom fade mask). `AppShell` adds `shell-fade` when there's no footer. Installed iPhone apps on iOS 26 can get a layout ~62pt (status bar) shorter than the screen with nothing painted below; sizing `#root` to `screen.height` (v1.5.2) pushed the add bar into that dead strip and was reverted in v1.5.3. `/screen-check` (linked in Settings only in an installed app) reports the device's numbers to diagnose it.
+
+## Claude — 2026-12-08 (v1.6.0)
+
+- **Instant open:** `src/lib/persistCache.ts` saves list-data queries (profile, households, members, lists, items, sublists, sublist-items; never tokens) to `localStorage` per user, restores them in `useAuth` before `status` becomes signed-in, and marks them invalidated so screens refetch. Cleared on `SIGNED_OUT` and account switch.
+- **Rows:** swipe right ticks/unticks (`canCheck`), swipe left deletes (`canEdit`).
+- **Haptics:** `useHaptic` falls back on iOS to clicking a hidden `<input type=checkbox switch>` label (iOS 18+ plays the system haptic).
+- **Tips:** `<Tip id>` from `components/Tip.tsx`, dismissed for good per device (`larder.tip.<id>`).

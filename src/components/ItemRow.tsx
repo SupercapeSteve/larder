@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { Check, MoreHorizontal, Trash2 } from 'lucide-react'
+import { Check, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react'
 import { useHaptic, usePreferences } from '@/hooks/usePreferences'
 import { Avatar } from '@/components/Avatar'
 import { DEFAULT_SUBLIST_EMOJI } from '@/lib/sublists'
@@ -45,7 +45,7 @@ function damped(dx: number): number {
   if (distance <= SWIPE_TRIGGER_PX) return dx
   const overshoot = distance - SWIPE_TRIGGER_PX
   const resisted = SWIPE_TRIGGER_PX + overshoot * 0.35
-  return -Math.min(resisted, SWIPE_SOFT_MAX_PX)
+  return Math.sign(dx) * Math.min(resisted, SWIPE_SOFT_MAX_PX)
 }
 
 export function ItemRow({
@@ -174,17 +174,18 @@ export function ItemRow({
 
     if (axis.current === null) {
       if (Math.abs(dx) < AXIS_LOCK_PX && Math.abs(dy) < AXIS_LOCK_PX) return
-      // Clearly sideways and leftwards, not from the screen edge (that's the
-      // system back gesture): a swipe. Anything else is the list scrolling.
+      // Clearly sideways, not from the screen edge (that's the system back
+      // gesture): a swipe. Left deletes, right ticks. Anything else scrolls.
       const sideways = Math.abs(dx) > Math.abs(dy) * 1.3
-      axis.current =
-        canEdit && sideways && dx < 0 && start.current.x >= EDGE_GUARD_PX ? 'x' : 'y'
+      const allowed = dx < 0 ? canEdit : canCheck
+      axis.current = allowed && sideways && start.current.x >= EDGE_GUARD_PX ? 'x' : 'y'
       if (axis.current === 'x') event.currentTarget.setPointerCapture(event.pointerId)
     }
     if (axis.current !== 'x') return
 
     // Start from where the lock happened so the row doesn't jump.
-    const travel = Math.min(0, dx + AXIS_LOCK_PX)
+    let travel = dx < 0 ? Math.min(0, dx + AXIS_LOCK_PX) : Math.max(0, dx - AXIS_LOCK_PX)
+    if ((travel < 0 && !canEdit) || (travel > 0 && !canCheck)) travel = 0
     setSwiping(true)
     const next = damped(travel)
     // One tick the moment the row is far enough to delete, so you know before
@@ -214,13 +215,19 @@ export function ItemRow({
     axis.current = null
     setSwiping(false)
 
-    if (canEdit && Math.abs(offset) >= SWIPE_TRIGGER_PX) {
+    if (canEdit && offset <= -SWIPE_TRIGGER_PX) {
       // Let it finish sliding out rather than vanishing mid-gesture.
       setOffset(-SWIPE_SOFT_MAX_PX)
       onDelete(item)
       return
     }
     setOffset(0)
+    if (canCheck && offset >= SWIPE_TRIGGER_PX) {
+      // Swiped right: the row springs back and ticks (or unticks) in place.
+      gestureHandled.current = true
+      toggle()
+      return
+    }
 
     if (gestureHandled.current || wasSwiping || scrolled || !canCheck) return
 
@@ -252,14 +259,32 @@ export function ItemRow({
         : null
 
   const progress = Math.min(1, Math.abs(offset) / SWIPE_TRIGGER_PX)
-  const willDelete = Math.abs(offset) >= SWIPE_TRIGGER_PX
+  const willDelete = offset <= -SWIPE_TRIGGER_PX
+  const willTick = offset >= SWIPE_TRIGGER_PX
 
   const hasMeta = Boolean(item.note || attribution || item.source === 'siri' || sublists.length > 0)
 
   return (
     <li className="relative overflow-hidden">
       {/* Revealed behind the row as it slides away. */}
-      {canEdit ? (
+      {canCheck && offset > 0 ? (
+        <div
+          aria-hidden
+          className="absolute inset-y-0 left-0 flex items-center justify-center transition-colors"
+          style={{
+            width: SWIPE_SOFT_MAX_PX,
+            backgroundColor: willTick ? '#16a34a' : '#15803d',
+            opacity: progress,
+          }}
+        >
+          {checked ? (
+            <RotateCcw className="h-5 w-5 text-white" style={{ transform: `scale(${0.8 + progress * 0.35})` }} aria-hidden />
+          ) : (
+            <Check className="h-5 w-5 text-white" strokeWidth={3} style={{ transform: `scale(${0.8 + progress * 0.35})` }} aria-hidden />
+          )}
+        </div>
+      ) : null}
+      {canEdit && offset < 0 ? (
         <div
           aria-hidden
           className="absolute inset-y-0 right-0 flex items-center justify-center transition-colors"

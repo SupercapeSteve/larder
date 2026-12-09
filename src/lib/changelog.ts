@@ -27,6 +27,21 @@ export const highlightImportance = (h: Highlight): Importance => (typeof h === '
 
 export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: '1.6.0',
+    date: 'December 2026',
+    title: 'Instant and swipeable',
+    summary: 'Opens instantly, swipe right to tick, and a fresher list screen.',
+    highlights: [
+      { text: 'Larder opens instantly: your list shows straight away from this phone, then catches up in the background.', importance: 3 },
+      { text: 'Swipe a row right to tick it off (or put it back), just like swiping left deletes.', importance: 3 },
+      { text: 'Dishes open with their own banner and a ring that fills as you shop.', importance: 2 },
+      { text: 'A fresh header with a calm Live badge. Short connection blips no longer flash "Reconnecting".', importance: 2 },
+      { text: 'An empty list offers one-tap adds, from what you usually buy.', importance: 2 },
+      { text: 'iPhones now give a little haptic tap when you tick things off.', importance: 1 },
+      { text: 'One-time tips for swiping, dishes and Buy again.', importance: 1 },
+    ],
+  },
+  {
     version: '1.5.4',
     date: 'December 2026',
     title: 'A proper tap',

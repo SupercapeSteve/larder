@@ -285,6 +285,35 @@ export function usePreferences(): PreferencesContextValue {
   return ctx
 }
 
+/**
+ * iPhones have no vibrate API, but Safari (iOS 18+) plays the system haptic
+ * when a switch-style checkbox is toggled through its label. A hidden one is
+ * kept for that and clicked on demand; elsewhere it's a harmless no-op.
+ */
+let tickLabel: HTMLLabelElement | null = null
+function iosTick() {
+  if (typeof document === 'undefined') return
+  if (!tickLabel) {
+    const input = document.createElement('input')
+    input.type = 'checkbox'
+    input.setAttribute('switch', '')
+    input.id = 'larder-haptic'
+    input.tabIndex = -1
+    input.setAttribute('aria-hidden', 'true')
+    tickLabel = document.createElement('label')
+    tickLabel.htmlFor = input.id
+    tickLabel.setAttribute('aria-hidden', 'true')
+    tickLabel.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none'
+    // Keep these clicks to themselves so no outside-click handler sees them.
+    const stop = (event: Event) => event.stopPropagation()
+    input.addEventListener('click', stop)
+    tickLabel.addEventListener('click', stop)
+    tickLabel.appendChild(input)
+    document.body.appendChild(tickLabel)
+  }
+  tickLabel.click()
+}
+
 /** Fire a short haptic tick, if the device supports it and the user wants it. */
 export function useHaptic(): (ms?: number) => void {
   const { preferences } = usePreferences()
@@ -293,6 +322,8 @@ export function useHaptic(): (ms?: number) => void {
       if (!preferences.haptics) return
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         navigator.vibrate(ms)
+      } else {
+        iosTick()
       }
     },
     [preferences.haptics],

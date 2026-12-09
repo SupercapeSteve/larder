@@ -3,6 +3,7 @@ import type { Session, User } from '@supabase/supabase-js'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { qk } from '@/lib/queryClient'
+import { clearPersistedCache, startPersistedCache } from '@/lib/persistCache'
 import { authErrorMessage } from '@/lib/authErrors'
 import { LAST_HOUSEHOLD_KEY, removeLocal } from '@/lib/storage'
 import type { Profile, TablesUpdate } from '@/types/database'
@@ -40,6 +41,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // spinner — drop it and show the sign-in screen.
           console.warn('[larder] could not restore session:', authErrorMessage(error))
         }
+        // Saved list data first, so the list can draw before the network answers.
+        if (data.session) startPersistedCache(data.session.user.id)
         setSession(data.session ?? null)
         lastUserId.current = data.session?.user.id ?? null
         setStatus(data.session ? 'signed-in' : 'signed-out')
@@ -66,6 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // should not lose what they queued. Entries are tagged with their
           // owner, so a different account never replays them.
           removeLocal(LAST_HOUSEHOLD_KEY)
+          clearPersistedCache()
           queryClient.clear()
           break
         }
@@ -88,8 +92,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const nextId = nextSession?.user.id ?? null
           if (lastUserId.current !== null && nextId !== null && lastUserId.current !== nextId) {
             removeLocal(LAST_HOUSEHOLD_KEY)
+            clearPersistedCache()
             queryClient.clear()
           }
+          if (nextId) startPersistedCache(nextId)
           lastUserId.current = nextId
           setSession(nextSession)
           setStatus(nextSession ? 'signed-in' : 'signed-out')

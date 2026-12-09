@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Plus, Search, Trash2, X } from 'lucide-react'
+import { Tip } from '@/components/Tip'
 import { useScrollLock } from '@/hooks/useScrollLock'
 import { SheetGrabber, useSheet } from '@/components/sheet'
 import { CATEGORY_EMOJI, toCategory } from '@/lib/categories'
@@ -82,6 +83,15 @@ export function StaplesSheet({
             <X className="h-5 w-5" aria-hidden />
           </button>
         </div>
+
+        {staples.length > 0 ? (
+          <div className="mb-3">
+            <Tip id="buy-again">
+              Everything you've ticked off lands here, most bought first. Tap one to put it back on
+              the list.
+            </Tip>
+          </div>
+        ) : null}
 
         {staples.length === 0 ? (
           <p className="py-8 text-center text-sm text-larder-600 dark:text-larder-400">

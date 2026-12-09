@@ -28,6 +28,7 @@ import { ItemRow } from '@/components/ItemRow'
 import { ItemEditSheet } from '@/components/ItemEditSheet'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ConnectionIndicator } from '@/components/ConnectionIndicator'
+import { Tip } from '@/components/Tip'
 import { ErrorState } from '@/components/ErrorState'
 import { useToast } from '@/components/Toast'
 import { useHouseholds, useDefaultList, useMembers } from '@/hooks/useHouseholds'
@@ -618,9 +619,11 @@ export default function ListScreen() {
 
   const header = (
     <div className="shell-header-inner flex min-h-tap items-center gap-1.5 py-2.5 min-[380px]:gap-2 sm:py-3">
-      <ShoppingBasket className="h-5 w-5 shrink-0 text-larder-600 min-[380px]:h-6 min-[380px]:w-6 dark:text-larder-400" aria-hidden />
-      <div className="min-w-0 flex-1">
-        <h1 className="truncate text-base font-semibold leading-tight tracking-tight min-[380px]:text-lg">
+      <span className="icon-tile tile-accent shrink-0" aria-hidden>
+        <ShoppingBasket className="h-[18px] w-[18px]" />
+      </span>
+      <div className="ml-1 min-w-0 flex-1">
+        <h1 className="truncate text-lg font-bold leading-tight tracking-tight min-[380px]:text-xl">
           {household?.name ?? 'Groceries'}
         </h1>
         <ConnectionIndicator status={connection} />
@@ -816,20 +819,32 @@ export default function ListScreen() {
         {!activeSublist && !filtering && scopedItems.length > 0 ? (
           <ProgressHero total={scopedItems.length} done={checkedInScope.length} />
         ) : null}
+        {!activeSublist && !filtering && canCheck && scopedItems.length > 0 ? (
+          <Tip id="swipe">
+            <b>Swipe a row right</b> to tick it off, <b>left</b> to delete. Press and hold for details.
+          </Tip>
+        ) : null}
+        {activeSublist ? (
+          <Tip id="dish">
+            Ingredients you add to a dish also land on the main list, in the right aisle. Next time
+            you cook it, tap <b>Shop again</b> to put them all back.
+          </Tip>
+        ) : null}
 
         {/* ── Active sub-list context card ───────────────────────────────── */}
         {activeSublist ? (
-          <div className="card flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+          <div className="hero flex flex-wrap items-center justify-between gap-3 p-4">
+            <ProgressRing total={scopedItems.length} done={checkedInScope.length} size="sm" />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <span aria-hidden className="text-base">
+                <span aria-hidden className="text-xl">
                   {activeSublist.emoji ?? DEFAULT_SUBLIST_EMOJI}
                 </span>
-                <h2 className="truncate text-sm font-semibold text-larder-950 dark:text-larder-50">
+                <h2 className="truncate text-lg font-bold tracking-tight text-white">
                   {activeSublist.name}
                 </h2>
               </div>
-              <p className="mt-0.5 text-xs text-larder-600 dark:text-larder-400">
+              <p className="mt-0.5 text-sm text-white/80">
                 {scopedItems.length === 0
                   ? 'No ingredients yet — add below or pick from your main list.'
                   : outstanding === 0
@@ -844,7 +859,7 @@ export default function ListScreen() {
                 <button
                   type="button"
                   onClick={() => uncheckAllInSublist(activeSublist)}
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-larder-700 hover:bg-larder-100 dark:text-larder-300 dark:hover:bg-larder-800"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium bg-white/15 text-white hover:bg-white/25"
                   title="Uncheck items to shop this dish again"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden />
@@ -857,7 +872,7 @@ export default function ListScreen() {
                   onClick={() =>
                     setSublistModal({ open: true, sublist: activeSublist, seedItem: null })
                   }
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-larder-700 hover:bg-larder-100 dark:text-larder-300 dark:hover:bg-larder-800"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium bg-white/15 text-white hover:bg-white/25"
                 >
                   <Pencil className="h-3.5 w-3.5" aria-hidden />
                   <span>Edit</span>
@@ -867,7 +882,7 @@ export default function ListScreen() {
                 type="button"
                 onClick={() => setActiveSublistId(null)}
                 aria-label="Back to all items"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-larder-500 hover:bg-larder-100 dark:hover:bg-larder-800"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-white/80 hover:bg-white/15"
               >
                 <X className="h-4 w-4" aria-hidden />
               </button>
@@ -1000,6 +1015,8 @@ export default function ListScreen() {
         ) : (
           <EmptyState
             canEdit={canEdit}
+            suggestions={staples.slice(0, 8).map((st) => st.name)}
+            onQuickAdd={canAdd ? onAdd : undefined}
             onCreateSublist={() =>
               setSublistModal({ open: true, sublist: null, seedItem: null })
             }
@@ -1301,13 +1318,20 @@ function arrangeItems(
   return { groups, checkedItems, flat }
 }
 
-function EmptyState({
+const STARTER_ITEMS = ['Milk', 'Eggs', 'Bread', 'Bananas', 'Butter', 'Coffee', 'Tomatoes', 'Cheese']
+
+export function EmptyState({
   canEdit,
   onCreateSublist,
+  suggestions,
+  onQuickAdd,
 }: {
   canEdit: boolean
   onCreateSublist: () => void
+  suggestions: string[]
+  onQuickAdd?: (name: string) => void
 }) {
+  const chips = suggestions.length >= 3 ? suggestions : STARTER_ITEMS
   return (
     <div className="flex flex-col items-center justify-center px-4 py-10 text-center sm:py-16">
       <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-larder-100 sm:mb-4 sm:h-16 sm:w-16 dark:bg-larder-900">
@@ -1320,6 +1344,26 @@ function EmptyState({
         Add the first thing below. Type it however you'd say it — "2 loaves of bread" sorts itself
         out.
       </p>
+      {onQuickAdd ? (
+        <div className="mt-5 w-full max-w-sm">
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-larder-500">
+            {chips === suggestions ? 'You often buy' : 'Quick add'}
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {chips.map((name) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => onQuickAdd(name)}
+                className="pressable inline-flex min-h-[38px] items-center gap-1 rounded-full border border-larder-200 bg-white px-3.5 text-sm font-medium text-larder-800 shadow-sm dark:border-larder-800 dark:bg-larder-900 dark:text-larder-100"
+              >
+                <Plus className="h-3.5 w-3.5 text-larder-500" aria-hidden />
+                {name}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {canEdit ? (
         <button
           type="button"
@@ -1398,26 +1442,9 @@ function ListSkeleton() {
  */
 export function ProgressHero({ total, done }: { total: number; done: number }) {
   const left = total - done
-  const fraction = total === 0 ? 0 : done / total
-  const r = 22
-  const circumference = 2 * Math.PI * r
   return (
     <section className="hero flex items-center gap-4 p-4 min-[380px]:p-5" aria-live="polite">
-      <svg viewBox="0 0 56 56" className="h-14 w-14 shrink-0 -rotate-90" aria-hidden>
-        <circle cx="28" cy="28" r={r} fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="6" />
-        <circle
-          cx="28"
-          cy="28"
-          r={r}
-          fill="none"
-          stroke="#fff"
-          strokeWidth="6"
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - fraction)}
-          style={{ transition: 'stroke-dashoffset 600ms cubic-bezier(0.22, 1, 0.36, 1)' }}
-        />
-      </svg>
+      <ProgressRing total={total} done={done} />
       <div className="min-w-0">
         <p className="text-[11px] font-semibold uppercase tracking-widest text-white/70">Shopping list</p>
         <h2 className="text-xl font-bold leading-tight tracking-tight">
@@ -1428,5 +1455,29 @@ export function ProgressHero({ total, done }: { total: number; done: number }) {
         </p>
       </div>
     </section>
+  )
+}
+
+/** A ring that fills as things go in the basket. */
+function ProgressRing({ total, done, size = 'md' }: { total: number; done: number; size?: 'sm' | 'md' }) {
+  const fraction = total === 0 ? 0 : done / total
+  const r = 22
+  const circumference = 2 * Math.PI * r
+  return (
+    <svg viewBox="0 0 56 56" className={`${size === 'sm' ? 'h-11 w-11' : 'h-14 w-14'} shrink-0 -rotate-90`} aria-hidden>
+      <circle cx="28" cy="28" r={r} fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="6" />
+      <circle
+        cx="28"
+        cy="28"
+        r={r}
+        fill="none"
+        stroke="#fff"
+        strokeWidth="6"
+        strokeLinecap="round"
+        strokeDasharray={circumference}
+        strokeDashoffset={circumference * (1 - fraction)}
+        style={{ transition: 'stroke-dashoffset 600ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+      />
+    </svg>
   )
 }
