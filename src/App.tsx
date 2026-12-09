@@ -24,6 +24,9 @@ import Account from '@/routes/Account'
 import PatchNotes from '@/routes/PatchNotes'
 import NotFound from '@/routes/NotFound'
 import { SiriGuide } from '@/routes/SiriGuide'
+import { lazy, Suspense } from 'react'
+
+const DevMotion = import.meta.env.DEV ? lazy(() => import('@/routes/DevMotion')) : null
 
 function AuthLinkLanding() {
   useAuthLinkLanding()
@@ -56,6 +59,9 @@ export default function App() {
                   <Route path="/update-password" element={<UpdatePassword />} />
                   <Route path="/confirm" element={<Confirm />} />
                   <Route path="/siri-guide" element={<SiriGuide />} />
+                  {DevMotion ? (
+                    <Route path="/dev/motion" element={<Suspense fallback={null}><DevMotion /></Suspense>} />
+                  ) : null}
 
                   <Route element={<PublicOnlyRoute />}>
                     <Route path="/signin" element={<SignIn />} />

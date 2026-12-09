@@ -1,4 +1,5 @@
 import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from 'react'
+import { AppShell } from '@/components/AppShell'
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
 
 /* ── Text field ───────────────────────────────────────────────────────────── */
@@ -78,12 +79,37 @@ export function Spinner({ className = 'h-4 w-4' }: { className?: string }) {
   return <Loader2 className={`animate-spin ${className}`} aria-hidden />
 }
 
+/**
+ * Loading placeholder shaped like a screen: a header and a card of rows, so
+ * the page slides in already laid out and the content fills it in place,
+ * instead of a spinner that jumps to a different layout.
+ */
 export function FullPageSpinner({ label = 'Loading' }: { label?: string }) {
   return (
-    <div className="flex h-full items-center justify-center" role="status" aria-live="polite">
-      <Spinner className="h-8 w-8 text-larder-500" />
-      <span className="sr-only">{label}</span>
-    </div>
+    <AppShell
+      header={
+        <div className="flex min-h-tap items-center gap-3 py-3">
+          <span className="skeleton h-5 w-5 rounded-md" />
+          <span className="skeleton h-5 w-32" />
+        </div>
+      }
+    >
+      <div className="space-y-4 py-4" role="status" aria-live="polite">
+        <span className="sr-only">{label}</span>
+        <div className="skeleton h-11 w-full rounded-2xl" />
+        {[0, 1].map((card) => (
+          <div key={card} className="card space-y-3.5 p-4">
+            <span className="skeleton block h-4 w-24" />
+            {[0, 1, 2, 3].map((row) => (
+              <div key={row} className="flex items-center gap-3">
+                <span className="skeleton h-6 w-6 shrink-0 rounded-full" />
+                <span className="skeleton block h-4" style={{ width: `${46 + ((row * 17 + card * 11) % 40)}%` }} />
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </AppShell>
   )
 }
 

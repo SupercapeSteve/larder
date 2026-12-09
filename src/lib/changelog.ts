@@ -16,6 +16,19 @@ export type ReleaseNote = {
 
 export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: '1.4.0',
+    date: 'December 2026',
+    title: 'Smoother everywhere',
+    summary: 'Moving around Larder now feels like a native iPhone app.',
+    highlights: [
+      'Screens slide in the direction you’re going, and back again when you return.',
+      'Sheets can be dragged down by their handle to close, spring back if you let go early, and slide away instead of vanishing.',
+      'Items glide into place when you add, tick off or bring them back, instead of the list jumping.',
+      'Screens show their layout straight away while they load, instead of a spinner.',
+      'Buttons give a little when pressed. Siri now has an illustrated setup guide.',
+    ],
+  },
+  {
     version: '1.3.0',
     date: 'December 2026',
     title: 'Smarter aisles, search and Siri',

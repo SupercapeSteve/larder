@@ -1,5 +1,39 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigationType } from 'react-router-dom'
+
+// ── Screen transitions ─────────────────────────────────────────────────────
+// Direction comes from how deep a screen sits, not from history: the header
+// back arrows are links (a PUSH), but going list → settings → aisles and back
+// should still slide the way iOS does.
+const DEPTH: [RegExp, number][] = [
+  [/^\/siri-guide$/, 4],
+  [/^\/h\/[^/]+\/(aisles|siri)$/, 3],
+  [/^\/patch-notes$/, 3],
+  [/^\/h\/[^/]+\/household$/, 2],
+  [/^\/(account|households)$/, 2],
+]
+const depthOf = (path: string) => DEPTH.find(([re]) => re.test(path))?.[1] ?? 1
+
+type ScreenMotion = 'screen-forward' | 'screen-back' | 'screen-fade' | ''
+const motionByKey = new Map<string, ScreenMotion>()
+const shownKeys = new Set<string>()
+let lastDepth: number | null = null
+
+function motionFor(key: string, path: string, pop: boolean): ScreenMotion {
+  // A screen that has already appeared (e.g. its skeleton, now swapped for
+  // content) doesn't slide in a second time.
+  if (shownKeys.has(key)) return ''
+  const known = motionByKey.get(key)
+  if (known !== undefined) return known
+  const depth = depthOf(path)
+  let motion: ScreenMotion = 'screen-fade'
+  // Browser back/forward and Safari's edge swipe already animate natively;
+  // sliding again on top would double it, so those only fade.
+  if (!pop && lastDepth !== null && depth !== lastDepth) motion = depth > lastDepth ? 'screen-forward' : 'screen-back'
+  lastDepth = depth
+  motionByKey.set(key, motion)
+  return motion
+}
 
 type AppShellProps = {
   /** Sticky header content — sits below the status bar in standalone mode. */
@@ -22,7 +56,13 @@ type AppShellProps = {
  */
 export function AppShell({ header, footer, wide = false, children }: AppShellProps) {
   const location = useLocation()
+  const pop = useNavigationType() === 'POP'
   const mainRef = useRef<HTMLElement>(null)
+  const motion = motionFor(location.key, location.pathname, pop)
+
+  useEffect(() => {
+    shownKeys.add(location.key)
+  }, [location.key])
 
   const widthClass = wide
     ? 'mx-auto w-full max-w-2xl px-3 min-[380px]:px-4 sm:px-6 lg:max-w-5xl lg:px-8 xl:max-w-6xl 2xl:max-w-7xl'
@@ -46,7 +86,7 @@ export function AppShell({ header, footer, wide = false, children }: AppShellPro
 
       <main id="main" tabIndex={-1} ref={mainRef} className="scroll-y safe-x min-h-0 flex-1">
         {/* Keyed on the path so each screen fades in rather than snapping. */}
-        <div key={location.pathname} className={`animate-page ${widthClass}`}>
+        <div key={location.pathname} className={`${motion} ${widthClass}`}>
           {children}
         </div>
       </main>

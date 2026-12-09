@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Plus, Trash2, X } from 'lucide-react'
 import { TextField } from '@/components/ui'
 import { useScrollLock } from '@/hooks/useScrollLock'
+import { SheetGrabber, useSheet } from '@/components/sheet'
 import { CATEGORIES, CATEGORY_EMOJI, toCategory } from '@/lib/categories'
 import { DEFAULT_SUBLIST_EMOJI } from '@/lib/sublists'
 import type { Item, Sublist } from '@/types/database'
@@ -57,6 +58,8 @@ export function ItemEditSheet({
 
   useScrollLock(item !== null)
 
+  const sheet = useSheet(item !== null, onClose)
+
   if (!item) return null
 
   function toggleSublist(sublistId: string) {
@@ -86,7 +89,7 @@ export function ItemEditSheet({
       },
       selectedSublists,
     )
-    onClose()
+    sheet.close()
   }
 
   return (
@@ -94,22 +97,20 @@ export function ItemEditSheet({
       <button
         type="button"
         aria-label="Close"
-        className="animate-backdrop-in absolute inset-0 bg-black/40 backdrop-blur-[2px]"
-        onClick={onClose}
+        className={`animate-backdrop-in absolute inset-0 bg-black/40 ${sheet.backdropClass}`}
+        onClick={sheet.close}
       />
 
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="edit-item-title"
-        className="safe-bottom animate-sheet-in scroll-y relative max-h-[calc(var(--app-height,100dvh)-0.75rem)] w-full max-w-md rounded-t-3xl bg-white p-4 shadow-2xl dark:bg-larder-900 min-[380px]:p-5 sm:m-3 sm:max-h-[calc(var(--app-height,100dvh)-2rem)] sm:rounded-2xl"
+        className={`safe-bottom animate-sheet-in scroll-y relative max-h-[calc(var(--app-height,100dvh)-0.75rem)] w-full max-w-md rounded-t-3xl bg-white p-4 shadow-2xl dark:bg-larder-900 min-[380px]:p-5 sm:m-3 sm:max-h-[calc(var(--app-height,100dvh)-2rem)] sm:rounded-2xl ${sheet.panelClass}`}
+      style={sheet.panelStyle}
       >
         {/* Reads as a bottom sheet at a glance, and marks the drag affordance
             people instinctively reach for. */}
-        <div
-          aria-hidden
-          className="mx-auto mb-3 h-1 w-9 rounded-full bg-larder-300 dark:bg-larder-700 sm:hidden"
-        />
+        <SheetGrabber {...sheet.grabber} />
 
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2
@@ -120,7 +121,7 @@ export function ItemEditSheet({
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={sheet.close}
             className="tap -mr-2 shrink-0 rounded-xl text-larder-500"
             aria-label="Close"
           >
@@ -209,7 +210,7 @@ export function ItemEditSheet({
                     type="button"
                     onClick={() => {
                       const target = item
-                      onClose()
+                      sheet.close()
                       onNewSublist(target)
                     }}
                     className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-dashed border-larder-300 px-3 py-1.5 text-xs font-medium text-larder-600 hover:bg-larder-100 dark:border-larder-700 dark:text-larder-400 dark:hover:bg-larder-800"
@@ -228,7 +229,7 @@ export function ItemEditSheet({
             type="button"
             onClick={() => {
               onDelete(item)
-              onClose()
+              sheet.close()
             }}
             className="btn-secondary shrink-0 gap-2 text-red-600 dark:text-red-400"
             aria-label={`Delete ${item.name}`}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { animateList, pauseListMotion } from '@/lib/listMotion'
 import { Link, useParams } from 'react-router-dom'
 import {
   ChevronDown,
@@ -236,6 +237,9 @@ export default function ListScreen() {
   }, [scopedItems, view, query, user?.id, sublistsByItem, memberFor])
 
   const filtering = query.trim().length > 0 || view !== 'all'
+  useEffect(() => {
+    pauseListMotion(filtering)
+  }, [filtering])
 
   const onListNames = useMemo(() => {
     const basis = activeSublist ? scopedItems : allItems
@@ -1040,6 +1044,7 @@ export default function ListScreen() {
                     <div className="collapsible mt-1.5" data-collapsed={isCollapsed}>
                       <div>
                         <ul
+                          ref={animateList}
                           id={`cat-panel-${category}`}
                           aria-label={category}
                           className="card divide-y divide-larder-100 overflow-hidden dark:divide-larder-800"
@@ -1068,7 +1073,7 @@ export default function ListScreen() {
           ) : (
             <section aria-label="Shopping list">
               {clearButton ? <div className="mb-1.5 flex justify-end px-1">{clearButton}</div> : null}
-              <ul className="card divide-y divide-larder-100 overflow-hidden dark:divide-larder-800">
+              <ul ref={animateList} className="card divide-y divide-larder-100 overflow-hidden dark:divide-larder-800">
                 {flat.map((item) => (
                   <ItemRow
                     key={item.id}
@@ -1112,6 +1117,7 @@ export default function ListScreen() {
               <div className="collapsible mt-1.5" data-collapsed={!showChecked}>
                 <div>
                   <ul
+                    ref={animateList}
                     id="checked-panel"
                     aria-label="Checked off"
                     className="card divide-y divide-larder-100 overflow-hidden opacity-75 dark:divide-larder-800"

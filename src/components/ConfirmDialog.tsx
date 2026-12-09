@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useScrollLock } from '@/hooks/useScrollLock'
+import { useSheet } from '@/components/sheet'
 
 type ConfirmDialogProps = {
   open: boolean
@@ -43,22 +44,25 @@ export function ConfirmDialog({
 
   useScrollLock(open)
 
-  if (!open) return null
+  const sheet = useSheet(open, onCancel)
+
+  if (!sheet.mounted) return null
 
   return (
     <div className="safe-x fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <button
         type="button"
         aria-label="Close"
-        className="animate-backdrop-in absolute inset-0 bg-black/40 backdrop-blur-[2px]"
-        onClick={onCancel}
+        className={`animate-backdrop-in absolute inset-0 bg-black/40 ${sheet.backdropClass}`}
+        onClick={sheet.close}
       />
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
         aria-describedby="confirm-body"
-        className="safe-bottom animate-dialog-in scroll-y relative m-2 max-h-[calc(var(--app-height,100dvh)-1rem)] w-full max-w-sm rounded-3xl bg-white p-4 shadow-2xl min-[380px]:m-3 min-[380px]:p-5 sm:max-h-[calc(var(--app-height,100dvh)-2rem)] sm:rounded-2xl dark:bg-larder-900"
+        className={`safe-bottom animate-dialog-in scroll-y relative m-2 max-h-[calc(var(--app-height,100dvh)-1rem)] w-full max-w-sm rounded-3xl bg-white p-4 shadow-2xl min-[380px]:m-3 min-[380px]:p-5 sm:max-h-[calc(var(--app-height,100dvh)-2rem)] sm:rounded-2xl dark:bg-larder-900 ${sheet.panelClass}`}
+      style={sheet.panelStyle}
       >
         <h2 id="confirm-title" className="text-lg font-semibold text-larder-950 dark:text-larder-50">
           {title}
@@ -68,7 +72,7 @@ export function ConfirmDialog({
         </p>
 
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button type="button" onClick={onCancel} className="btn-secondary sm:min-w-[6rem]">
+          <button type="button" onClick={sheet.close} className="btn-secondary sm:min-w-[6rem]">
             {cancelLabel}
           </button>
           <button

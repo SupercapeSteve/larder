@@ -233,7 +233,7 @@ export function ItemRow({
   const hasMeta = Boolean(item.note || attribution || item.source === 'siri' || sublists.length > 0)
 
   return (
-    <li className="animate-row-in relative overflow-hidden">
+    <li className="relative overflow-hidden">
       {/* Revealed behind the row as it slides away. */}
       {canEdit ? (
         <div

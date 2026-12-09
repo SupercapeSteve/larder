@@ -102,3 +102,11 @@ Corrections to the Carbon handoff above, checked against the code and production
 - **Viewport:** the document is `position: fixed` and never scrolls. `src/lib/viewportFit.ts` sizes `#root` to the visual viewport (`--app-height`), shifts it by iOS's keyboard pan (`--app-top`) and sets `html[data-keyboard=open]`. Sheets use `max-h-[calc(var(--app-height,100dvh)-…)]`, never bare `100dvh`. `useKeyboardInset` was removed.
 - **Rows:** `ItemRow` locks each gesture to one axis after 10px; the press highlight waits 90ms.
 - **Siri:** the add handler strips request phrasing, de-duplicates against the list, restores ticked items and applies `category_rules`. Two-tap setup needs the shared shortcut's iCloud link in `VITE_SIRI_SHORTCUT_URL` (or `FALLBACK_SHORTCUT_URL` in `src/lib/siri.ts`); until then the screen shows the build-once steps.
+
+## Claude — 2026-12-08 (v1.4.0)
+
+- **Screen motion:** `AppShell` slides screens by route depth (`DEPTH` table), not history, because back arrows are links. Browser back/Safari swipe (POP) and screens that already appeared don't animate. Keyframes end at `transform: none` with no fill, or fixed sheets inside the page get the wrong containing block.
+- **Sheets:** every sheet uses `useSheet(open, onClose)` from `src/components/sheet.tsx` (exit animation on a timer, drag-to-dismiss from `SheetGrabber` only, input blocked while closing). New sheets should too. No `backdrop-blur` on sheet backdrops.
+- **Lists:** `ref={animateList}` (`src/lib/listMotion.ts`, auto-animate) on item lists; paused while search or a quick view is active.
+- **Loading:** `FullPageSpinner` is a screen-shaped skeleton inside `AppShell`.
+- **Harness:** `/dev/motion` (DEV only, not in production builds) mounts sheets, rows and the skeleton with fake data, for checking motion without signing in.

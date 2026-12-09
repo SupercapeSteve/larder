@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Check, Sparkles, X } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { useScrollLock } from '@/hooks/useScrollLock'
+import { SheetGrabber, useSheet } from '@/components/sheet'
 import { CURRENT_VERSION, LAST_SEEN_VERSION_KEY, PATCH_NOTES } from '@/lib/changelog'
 import { readLocal, writeLocal } from '@/lib/storage'
 
@@ -65,7 +66,9 @@ export function WhatsNewModal() {
 
   useScrollLock(open)
 
-  if (!open) return null
+  const sheet = useSheet(open, dismiss)
+
+  if (!sheet.mounted) return null
 
   return (
     <div className="safe-x fixed inset-0 z-50 flex items-end justify-center sm:items-center">
@@ -73,20 +76,18 @@ export function WhatsNewModal() {
       <button
         type="button"
         aria-label="Dismiss what's new"
-        className="animate-backdrop-in absolute inset-0 cursor-default bg-black/40 backdrop-blur-[2px]"
-        onClick={dismiss}
+        className={`animate-backdrop-in absolute inset-0 cursor-default bg-black/40 ${sheet.backdropClass}`}
+        onClick={sheet.close}
       />
 
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="whats-new-title"
-        className="safe-bottom animate-sheet-in scroll-y relative max-h-[calc(var(--app-height,100dvh)-1rem)] w-full max-w-md rounded-t-3xl bg-white p-4 shadow-2xl min-[380px]:p-5 sm:m-3 sm:max-h-[calc(var(--app-height,100dvh)-2rem)] sm:rounded-2xl dark:bg-larder-900"
+        className={`safe-bottom animate-sheet-in scroll-y relative max-h-[calc(var(--app-height,100dvh)-1rem)] w-full max-w-md rounded-t-3xl bg-white p-4 shadow-2xl min-[380px]:p-5 sm:m-3 sm:max-h-[calc(var(--app-height,100dvh)-2rem)] sm:rounded-2xl dark:bg-larder-900 ${sheet.panelClass}`}
+      style={sheet.panelStyle}
       >
-        <div
-          aria-hidden
-          className="mx-auto mb-3 h-1 w-9 rounded-full bg-larder-300 dark:bg-larder-700 sm:hidden"
-        />
+        <SheetGrabber {...sheet.grabber} />
 
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -111,7 +112,7 @@ export function WhatsNewModal() {
 
           <button
             type="button"
-            onClick={dismiss}
+            onClick={sheet.close}
             className="tap -mr-2 -mt-1 shrink-0 rounded-xl text-larder-500 hover:text-larder-800 dark:hover:text-larder-200"
             aria-label="Close"
           >
@@ -136,14 +137,14 @@ export function WhatsNewModal() {
           <button
             type="button"
             onClick={() => {
-              dismiss()
+              sheet.close()
               navigate('/patch-notes')
             }}
             className="btn-ghost px-3 text-xs font-medium"
           >
             All patch notes
           </button>
-          <button type="button" onClick={dismiss} className="btn-primary min-w-[7rem] flex-1 sm:flex-none">
+          <button type="button" onClick={sheet.close} className="btn-primary min-w-[7rem] flex-1 sm:flex-none">
             Got it
           </button>
         </div>

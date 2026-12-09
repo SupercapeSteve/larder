@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Plus, Search, Trash2, X } from 'lucide-react'
 import { useScrollLock } from '@/hooks/useScrollLock'
+import { SheetGrabber, useSheet } from '@/components/sheet'
 import { CATEGORY_EMOJI, toCategory } from '@/lib/categories'
 import type { Staple } from '@/hooks/usePurchaseHistory'
 
@@ -32,6 +33,7 @@ export function StaplesSheet({
 }: StaplesSheetProps) {
   const [query, setQuery] = useState('')
   useScrollLock(open)
+  const sheet = useSheet(open, onClose)
 
   useEffect(() => {
     if (!open) setQuery('')
@@ -40,7 +42,7 @@ export function StaplesSheet({
   useEffect(() => {
     if (!open) return
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') sheet.close()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
@@ -52,33 +54,31 @@ export function StaplesSheet({
     return staples.filter((s) => s.name.toLowerCase().includes(q))
   }, [staples, query])
 
-  if (!open) return null
+  if (!sheet.mounted) return null
 
   return (
     <div className="safe-x fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <button
         type="button"
         aria-label="Close"
-        className="animate-backdrop-in absolute inset-0 bg-black/40 backdrop-blur-[2px]"
-        onClick={onClose}
+        className={`animate-backdrop-in absolute inset-0 bg-black/40 ${sheet.backdropClass}`}
+        onClick={sheet.close}
       />
 
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="staples-title"
-        className="safe-bottom animate-sheet-in scroll-y relative max-h-[calc(var(--app-height,100dvh)-0.75rem)] w-full max-w-md rounded-t-3xl bg-white p-4 shadow-2xl min-[380px]:p-5 sm:m-3 sm:max-h-[calc(var(--app-height,100dvh)-2rem)] sm:rounded-2xl dark:bg-larder-900"
+        className={`safe-bottom animate-sheet-in scroll-y relative max-h-[calc(var(--app-height,100dvh)-0.75rem)] w-full max-w-md rounded-t-3xl bg-white p-4 shadow-2xl min-[380px]:p-5 sm:m-3 sm:max-h-[calc(var(--app-height,100dvh)-2rem)] sm:rounded-2xl dark:bg-larder-900 ${sheet.panelClass}`}
+      style={sheet.panelStyle}
       >
-        <div
-          aria-hidden
-          className="mx-auto mb-4 h-1 w-9 rounded-full bg-larder-300 dark:bg-larder-700 sm:hidden"
-        />
+        <SheetGrabber {...sheet.grabber} />
 
         <div className="mb-3 flex items-center justify-between">
           <h2 id="staples-title" className="text-lg font-semibold text-larder-950 dark:text-larder-50">
             Buy again
           </h2>
-          <button type="button" onClick={onClose} className="tap -mr-2 rounded-xl text-larder-500" aria-label="Close">
+          <button type="button" onClick={sheet.close} className="tap -mr-2 rounded-xl text-larder-500" aria-label="Close">
             <X className="h-5 w-5" aria-hidden />
           </button>
         </div>

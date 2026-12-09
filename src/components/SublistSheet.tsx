@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Check, Search, Trash2, UtensilsCrossed, X } from 'lucide-react'
 import { TextField } from '@/components/ui'
 import { useScrollLock } from '@/hooks/useScrollLock'
+import { SheetGrabber, useSheet } from '@/components/sheet'
 import { CATEGORY_EMOJI, toCategory } from '@/lib/categories'
 import {
   DEFAULT_SUBLIST_EMOJI,
@@ -60,6 +61,8 @@ export function SublistSheet({
 
   useScrollLock(open)
 
+  const sheet = useSheet(open, onClose)
+
   useEffect(() => {
     if (!open) return
     if (sublist) {
@@ -82,7 +85,7 @@ export function SublistSheet({
   useEffect(() => {
     if (!open) return
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') sheet.close()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
@@ -106,7 +109,7 @@ export function SublistSheet({
     return base.filter((i) => i.name.toLowerCase().includes(q))
   }, [allItems, itemFilter])
 
-  if (!open) return null
+  if (!sheet.mounted) return null
 
   function toggleExisting(itemId: string) {
     setSelectedIds((prev) => {
@@ -132,7 +135,7 @@ export function SublistSheet({
       rawIngredients: parsedPreview,
       selectedItemIds: selectedIds,
     })
-    onClose()
+    sheet.close()
   }
 
   return (
@@ -140,20 +143,18 @@ export function SublistSheet({
       <button
         type="button"
         aria-label="Close"
-        className="animate-backdrop-in absolute inset-0 bg-black/40 backdrop-blur-[2px]"
-        onClick={onClose}
+        className={`animate-backdrop-in absolute inset-0 bg-black/40 ${sheet.backdropClass}`}
+        onClick={sheet.close}
       />
 
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="sublist-sheet-title"
-        className="safe-bottom animate-sheet-in scroll-y relative max-h-[calc(var(--app-height,100dvh)-0.75rem)] w-full max-w-lg rounded-t-3xl bg-white p-4 shadow-2xl min-[380px]:p-5 sm:m-3 sm:max-h-[calc(var(--app-height,100dvh)-2rem)] sm:rounded-2xl dark:bg-larder-900"
+        className={`safe-bottom animate-sheet-in scroll-y relative max-h-[calc(var(--app-height,100dvh)-0.75rem)] w-full max-w-lg rounded-t-3xl bg-white p-4 shadow-2xl min-[380px]:p-5 sm:m-3 sm:max-h-[calc(var(--app-height,100dvh)-2rem)] sm:rounded-2xl dark:bg-larder-900 ${sheet.panelClass}`}
+      style={sheet.panelStyle}
       >
-        <div
-          aria-hidden
-          className="mx-auto mb-3 h-1 w-9 rounded-full bg-larder-300 dark:bg-larder-700 sm:hidden"
-        />
+        <SheetGrabber {...sheet.grabber} />
 
         <div className="mb-3 flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -174,7 +175,7 @@ export function SublistSheet({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={sheet.close}
             className="tap -mr-2 -mt-1 shrink-0 rounded-xl text-larder-500"
             aria-label="Close"
           >
@@ -353,7 +354,7 @@ export function SublistSheet({
                     type="button"
                     onClick={() => {
                       onDelete(sublist, false)
-                      onClose()
+                      sheet.close()
                     }}
                     className="btn-secondary flex-1 text-xs font-semibold text-red-700 dark:text-red-300"
                   >
@@ -363,7 +364,7 @@ export function SublistSheet({
                     type="button"
                     onClick={() => {
                       onDelete(sublist, true)
-                      onClose()
+                      sheet.close()
                     }}
                     className="btn-danger flex-1 text-xs"
                   >
