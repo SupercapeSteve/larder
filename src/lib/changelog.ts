@@ -27,6 +27,15 @@ export const highlightImportance = (h: Highlight): Importance => (typeof h === '
 
 export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: '1.6.4',
+    date: 'December 2026',
+    title: 'Siri setup help',
+    summary: 'Clear next steps if Connect Siri can’t find the shortcut.',
+    highlights: [
+      { text: 'Back from Connect Siri, Larder shows what to do if Shortcuts couldn’t find the shortcut.', importance: 1 },
+    ],
+  },
+  {
     version: '1.6.3',
     date: 'December 2026',
     title: 'Full screen at last',

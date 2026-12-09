@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Link } from '@/components/Link'
 import { ArrowLeft, KeyRound, Trash2 } from 'lucide-react'
@@ -11,7 +11,7 @@ import { useToast } from '@/components/Toast'
 import { useDefaultList, useHouseholds } from '@/hooks/useHouseholds'
 import { useApiTokens, useCreateApiToken, useRevokeApiToken } from '@/hooks/useApiTokens'
 import { can } from '@/lib/permissions'
-import { connectShortcutUrl, deviceLabel } from '@/lib/siri'
+import { connectShortcutUrl, deviceLabel, SHORTCUT_NAME, SIRI_SHORTCUT_URL } from '@/lib/siri'
 import type { ApiToken } from '@/types/database'
 
 
@@ -43,9 +43,27 @@ export default function SiriSettings() {
   const tokens = (tokensQuery.data ?? []).filter((t) => !t.revoked_at)
 
   /** Makes a key and hands it straight to the shortcut, which saves it. */
+  // After handing off to Shortcuts, coming back here gets a quick check-in:
+  // the most common failure is Shortcuts saying it can't find the shortcut,
+  // because step 1 was skipped or iOS saved it under another name.
+  const handedOff = useRef(false)
+  const [backFromShortcuts, setBackFromShortcuts] = useState(false)
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && handedOff.current) {
+        handedOff.current = false
+        setBackFromShortcuts(true)
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
+
   function connect() {
+    setBackFromShortcuts(false)
     createToken.mutate(deviceLabel(), {
       onSuccess: (result) => {
+        handedOff.current = true
         window.location.href = connectShortcutUrl(result.plaintext)
       },
     })
@@ -60,8 +78,33 @@ export default function SiriSettings() {
       {createToken.isError ? <ErrorBanner>{(createToken.error as Error).message}</ErrorBanner> : null}
       <button type="button" className="btn-primary w-full gap-2" disabled={createToken.isPending} onClick={connect}>
         {createToken.isPending ? <Spinner /> : <KeyRound className="h-4 w-4" aria-hidden />}
-        Connect Siri
+        {backFromShortcuts ? 'Connect again' : 'Connect Siri'}
       </button>
+      {backFromShortcuts ? (
+        <div role="status" className="rounded-2xl border border-larder-200 bg-larder-50 p-3.5 text-sm leading-snug text-larder-800 dark:border-larder-800 dark:bg-larder-900 dark:text-larder-200">
+          <p className="font-semibold text-larder-950 dark:text-larder-50">Heard “Siri is connected”? You’re all set.</p>
+          <p className="mt-2">
+            If Shortcuts said it <b>couldn’t find “{SHORTCUT_NAME}”</b>:
+          </p>
+          <ol className="mt-1 list-decimal space-y-1 pl-5">
+            <li>
+              {SIRI_SHORTCUT_URL ? (
+                <a href={SIRI_SHORTCUT_URL} className="font-semibold text-larder-700 underline dark:text-larder-300">
+                  Get the shortcut
+                </a>
+              ) : (
+                'Get the shortcut'
+              )}{' '}
+              and tap <b>Add Shortcut</b>.
+            </li>
+            <li>
+              In the Shortcuts app, check it’s named exactly <b>{SHORTCUT_NAME}</b> (not “{SHORTCUT_NAME} 1”).
+              Rename it if needed.
+            </li>
+            <li>Come back and tap <b>Connect again</b>.</li>
+          </ol>
+        </div>
+      ) : null}
     </div>
   )
 
