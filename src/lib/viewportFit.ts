@@ -28,6 +28,9 @@ export function startViewportFit(): void {
 
   function apply() {
     frame = 0
+    // Pinch-zoom shrinks the visual viewport too. That isn't a keyboard, and
+    // resizing the app under someone's fingers would be worse than useless.
+    if (viewport && Math.abs(viewport.scale - 1) > 0.01) return
     const height = Math.round(viewport ? viewport.height : window.innerHeight)
     const top = Math.max(0, Math.round(viewport ? viewport.offsetTop : 0))
     if (height !== lastHeight) {

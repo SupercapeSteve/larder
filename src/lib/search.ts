@@ -84,7 +84,9 @@ function wordScore(query: string, field: Field): number {
     if (token === query) return 3
     if (query.length >= 2 && token.startsWith(query)) best = Math.max(best, 2)
     else if (best < 1) {
-      const budget = typoBudget(query.length)
+      // Searching is stricter than recognising an item: at four letters one
+      // typo turns "beer" into "beef" and "pear" into "peas".
+      const budget = query.length < 5 ? 0 : typoBudget(query.length)
       if (budget > 0 && token[0] === query[0] && editDistance(query, token, budget) <= budget) best = 1
     }
   }

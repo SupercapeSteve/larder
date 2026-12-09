@@ -265,16 +265,17 @@ export default function SiriSettings() {
               <em>Speak Text</em>.
             </li>
             <li>
-              To share it with the household: in the shortcut’s details, under <em>Setup</em>, add
-              an import question for the <em>Text</em> from step 3 (“Paste your Larder key”). Then{' '}
+              To share it with the household: if your iPhone offers import questions for the
+              shortcut, add one for the <em>Text</em> from step 3 (“Paste your Larder key”) and
+              clear your own key out of it. Then{' '}
               <em>Share → Copy iCloud Link</em>, and set that link as the app’s{' '}
               <code className="font-mono">VITE_SIRI_SHORTCUT_URL</code>.
             </li>
           </ol>
           <p className="mt-3 text-xs text-larder-500">
             Larder can’t ship the shortcut file itself. Apple only installs shortcuts that were
-            shared from an iPhone, so someone has to build it once. Siri also can’t take the item
-            in the same sentence as the shortcut name; that only works for Apple’s own apps.
+            shared from an iPhone, so someone has to build it once. Siri runs a shortcut by its
+            name and doesn’t pass along the rest of the sentence, which is why it asks what to add.
           </p>
         </details>
       </div>
