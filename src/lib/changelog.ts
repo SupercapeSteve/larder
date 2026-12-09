@@ -27,7 +27,7 @@ export const highlightImportance = (h: Highlight): Importance => (typeof h === '
 
 export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
-    version: '1.6.2',
+    version: '1.6.3',
     date: 'December 2026',
     title: 'Full screen at last',
     summary: 'No more empty strip at the bottom of the installed iPhone app.',
