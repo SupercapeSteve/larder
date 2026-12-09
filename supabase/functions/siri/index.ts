@@ -23,6 +23,7 @@
  */
 
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2'
+import { classify, splitItems, stripRequest, tokenize } from '../_shared/catalog.ts'
 
 /* ── Types ────────────────────────────────────────────────────────────────── */
 
@@ -129,113 +130,6 @@ function parseItem(raw: string): { name: string; quantity: string | null } {
   return { quantity: null, name: input }
 }
 
-/** "milk, eggs, and two loaves of bread" → three phrases. */
-function splitPhrases(raw: string): string[] {
-  return raw
-    .split(/\r?\n|,|;|\band\b|&|\+/i)
-    .map(tidy)
-    .filter((part) => part.length > 0)
-}
-
-/* ── Categories (mirrors src/lib/categories.ts) ───────────────────────────── */
-
-// Mirrors src/lib/categories.ts. Kept as a flat list rather than imported
-// because this runs in Deno with no access to the app bundle. Sorted
-// longest-first at module load so "sweet potato" beats "potato" and
-// "cat food" beats "food" without hand-ordering the table.
-const KEYWORDS: Array<[string, string]> = [
-  // Produce
-  ['sweet potato', 'Produce'], ['spring onion', 'Produce'], ['potato', 'Produce'],
-  ['tomato', 'Produce'], ['banana', 'Produce'], ['lettuce', 'Produce'], ['carrot', 'Produce'],
-  ['spinach', 'Produce'], ['broccoli', 'Produce'], ['onion', 'Produce'], ['apple', 'Produce'],
-  ['salad', 'Produce'], ['lemon', 'Produce'], ['lime', 'Produce'], ['fruit', 'Produce'],
-  ['pepper', 'Produce'], ['garlic', 'Produce'], ['avocado', 'Produce'], ['cucumber', 'Produce'],
-  ['mushroom', 'Produce'], ['courgette', 'Produce'], ['cabbage', 'Produce'], ['grape', 'Produce'],
-  ['berries', 'Produce'], ['strawberr', 'Produce'], ['orange', 'Produce'], ['veg', 'Produce'],
-  // Bakery
-  ['sourdough', 'Bakery'], ['croissant', 'Bakery'], ['baguette', 'Bakery'], ['loaves', 'Bakery'],
-  ['bread', 'Bakery'], ['bagel', 'Bakery'], ['loaf', 'Bakery'], ['roll', 'Bakery'],
-  ['cake', 'Bakery'], ['pastr', 'Bakery'], ['muffin', 'Bakery'], ['tortilla', 'Bakery'],
-  ['crumpet', 'Bakery'], ['pitta', 'Bakery'],
-  // Deli
-  ['prosciutto', 'Deli'], ['charcuterie', 'Deli'], ['pepperoni', 'Deli'], ['chorizo', 'Deli'],
-  ['hummus', 'Deli'], ['houmous', 'Deli'], ['salami', 'Deli'], ['olive', 'Deli'], ['deli', 'Deli'],
-  ['coleslaw', 'Deli'], ['sushi', 'Deli'],
-  // Dairy
-  ['creme fraiche', 'Dairy'], ['mozzarella', 'Dairy'], ['parmesan', 'Dairy'],
-  ['mascarpone', 'Dairy'], ['halloumi', 'Dairy'], ['oat milk', 'Dairy'], ['soy milk', 'Dairy'],
-  ['yoghurt', 'Dairy'], ['yogurt', 'Dairy'], ['cheddar', 'Dairy'], ['ricotta', 'Dairy'],
-  ['cheese', 'Dairy'], ['butter', 'Dairy'], ['cream', 'Dairy'], ['milk', 'Dairy'],
-  ['egg', 'Dairy'], ['feta', 'Dairy'], ['brie', 'Dairy'],
-  // Meat
-  ['chicken', 'Meat'], ['sausage', 'Meat'], ['bacon', 'Meat'], ['mince', 'Meat'],
-  ['steak', 'Meat'], ['beef', 'Meat'], ['pork', 'Meat'], ['lamb', 'Meat'], ['turkey', 'Meat'],
-  ['gammon', 'Meat'], ['burger', 'Meat'], ['ham', 'Meat'], ['duck', 'Meat'], ['meat', 'Meat'],
-  // Seafood
-  ['seafood', 'Seafood'], ['mackerel', 'Seafood'], ['sardine', 'Seafood'], ['scallop', 'Seafood'],
-  ['haddock', 'Seafood'], ['salmon', 'Seafood'], ['mussel', 'Seafood'], ['shrimp', 'Seafood'],
-  ['oyster', 'Seafood'], ['prawn', 'Seafood'], ['trout', 'Seafood'], ['tuna', 'Seafood'],
-  ['crab', 'Seafood'], ['cod', 'Seafood'], ['fish', 'Seafood'],
-  // Frozen
-  ['oven chips', 'Frozen'], ['ice cream', 'Frozen'], ['ice lolly', 'Frozen'],
-  ['frozen', 'Frozen'], ['sorbet', 'Frozen'], ['gelato', 'Frozen'], ['peas', 'Frozen'],
-  // Pantry
-  ['peanut butter', 'Pantry'], ['baking powder', 'Pantry'], ['stock cube', 'Pantry'],
-  ['mayonnaise', 'Pantry'], ['soy sauce', 'Pantry'], ['couscous', 'Pantry'], ['lentil', 'Pantry'],
-  ['vinegar', 'Pantry'], ['chickpea', 'Pantry'], ['granola', 'Pantry'], ['ketchup', 'Pantry'],
-  ['mustard', 'Pantry'], ['noodle', 'Pantry'], ['quinoa', 'Pantry'], ['cereal', 'Pantry'],
-  ['muesli', 'Pantry'], ['honey', 'Pantry'], ['pasta', 'Pantry'], ['flour', 'Pantry'],
-  ['sugar', 'Pantry'], ['sauce', 'Pantry'], ['pesto', 'Pantry'], ['beans', 'Pantry'],
-  ['bean', 'Pantry'], ['rice', 'Pantry'], ['soup', 'Pantry'], ['salt', 'Pantry'],
-  ['oats', 'Pantry'], ['oat', 'Pantry'], ['oil', 'Pantry'], ['jam', 'Pantry'],
-  // Snacks
-  ['chocolate', 'Snacks'], ['crackers', 'Snacks'], ['popcorn', 'Snacks'], ['biscuit', 'Snacks'],
-  ['pretzel', 'Snacks'], ['sweets', 'Snacks'], ['crisp', 'Snacks'], ['snack', 'Snacks'],
-  ['candy', 'Snacks'], ['nuts', 'Snacks'],
-  // Drinks
-  ['sparkling water', 'Drinks'], ['energy drink', 'Drinks'], ['lemonade', 'Drinks'],
-  ['kombucha', 'Drinks'], ['smoothie', 'Drinks'], ['cordial', 'Drinks'], ['coffee', 'Drinks'],
-  ['juice', 'Drinks'], ['water', 'Drinks'], ['soda', 'Drinks'], ['cola', 'Drinks'],
-  ['tea', 'Drinks'],
-  // Alcohol
-  ['prosecco', 'Alcohol'], ['whiskey', 'Alcohol'], ['tequila', 'Alcohol'], ['whisky', 'Alcohol'],
-  ['brandy', 'Alcohol'], ['spirits', 'Alcohol'], ['cider', 'Alcohol'], ['lager', 'Alcohol'],
-  ['vodka', 'Alcohol'], ['beer', 'Alcohol'], ['wine', 'Alcohol'], ['gin', 'Alcohol'],
-  ['rum', 'Alcohol'], ['ale', 'Alcohol'],
-  // Health
-  ['paracetamol', 'Health'], ['multivitamin', 'Health'], ['ibuprofen', 'Health'],
-  ['sunscreen', 'Health'], ['supplement', 'Health'], ['bandage', 'Health'], ['plaster', 'Health'],
-  ['tampon', 'Health'], ['vitamin', 'Health'], ['aspirin', 'Health'], ['condom', 'Health'],
-  // Baby
-  ['baby wipe', 'Baby'], ['baby food', 'Baby'], ['formula', 'Baby'], ['nappies', 'Baby'],
-  ['nappy', 'Baby'], ['dummy', 'Baby'],
-  // Pets
-  ['cat litter', 'Pets'], ['dog treat', 'Pets'], ['cat food', 'Pets'], ['dog food', 'Pets'],
-  ['pet food', 'Pets'], ['kibble', 'Pets'], ['litter', 'Pets'],
-  // Household
-  ['toilet paper', 'Household'], ['kitchen roll', 'Household'], ['toothpaste', 'Household'],
-  ['toothbrush', 'Household'], ['washing up', 'Household'], ['dishwasher', 'Household'],
-  ['detergent', 'Household'], ['deodorant', 'Household'], ['clingfilm', 'Household'],
-  ['lightbulb', 'Household'], ['shower gel', 'Household'], ['shampoo', 'Household'],
-  ['bin liner', 'Household'], ['conditioner', 'Household'], ['bin bag', 'Household'],
-  ['cleaner', 'Household'], ['laundry', 'Household'], ['tissue', 'Household'],
-  ['toilet', 'Household'], ['sponge', 'Household'], ['bleach', 'Household'],
-  ['razor', 'Household'], ['wipes', 'Household'], ['soap', 'Household'], ['foil', 'Household'],
-]
-
-const SORTED_KEYWORDS = [...KEYWORDS].sort((a, b) => b[0].length - a[0].length)
-
-function categorise(name: string): string {
-  const haystack = name.toLowerCase()
-  for (const [keyword, category] of SORTED_KEYWORDS) {
-    if (haystack.includes(keyword)) return category
-  }
-  return 'Other'
-}
-
-/* ── Spoken-English helpers ───────────────────────────────────────────────── */
-
-/** "milk, eggs, and bread" — an Oxford-comma list Siri reads naturally. */
 function listToSentence(parts: readonly string[]): string {
   if (parts.length === 0) return ''
   if (parts.length === 1) return parts[0]
@@ -269,34 +163,77 @@ function bearerToken(request: Request): string | null {
 
 /* ── Handlers ─────────────────────────────────────────────────────────────── */
 
+/** Same item, however it was phrased: "Eggs" = "egg", "Tomatoes" = "tomato". */
+function itemKey(name: string): string {
+  return tokenize(name).join(' ')
+}
+
+/** A household's own aisle corrections beat the built-in catalog. */
+function categoriseWithRules(name: string, rules: ReadonlyArray<{ keyword: string; category: string }>): string {
+  const words = ` ${itemKey(name)} `
+  let best: { length: number; category: string } | null = null
+  for (const rule of rules) {
+    const keyword = itemKey(rule.keyword)
+    if (keyword.length === 0 || !words.includes(` ${keyword} `)) continue
+    if (!best || keyword.length > best.length) best = { length: keyword.length, category: rule.category }
+  }
+  return best?.category ?? classify(name)
+}
+
 async function handleAdd(
   db: SupabaseClient,
   token: TokenRow,
+  householdId: string,
   text: string | undefined,
 ): Promise<Response> {
-  if (!text || tidy(text).length === 0) {
-    return speak('I didn’t catch what to add. Try saying it again with the items.', {}, false)
-  }
-
-  const phrases = splitPhrases(text)
-  const drafts = phrases
+  // People talk to Siri in sentences: "can you add milk and eggs to the list".
+  const request = stripRequest(text ?? '')
+  const drafts = splitItems(request)
     .map(parseItem)
     .filter((item) => item.name.length > 0)
     .map((item) => ({ ...item, name: item.name.slice(0, 200) }))
 
   if (drafts.length === 0) {
-    return speak('I didn’t catch what to add. Try saying it again with the items.', {}, false)
+    return speak('I didn’t catch that. Try again with what you need.', {}, false)
+  }
+
+  const [{ data: existingRows, error: existingError }, { data: ruleRows }] = await Promise.all([
+    db.from('items').select('id, name, quantity, category, checked').eq('list_id', token.list_id),
+    db.from('category_rules').select('keyword, category').eq('household_id', householdId),
+  ])
+  if (existingError) {
+    console.error('siri/add could not read the list', existingError)
+    return speak('I couldn’t reach your list just now. Try again in a moment.', {}, false)
+  }
+
+  const existing = new Map<string, ItemRow>()
+  for (const row of (existingRows ?? []) as ItemRow[]) existing.set(itemKey(row.name), row)
+  const rules = (ruleRows ?? []) as Array<{ keyword: string; category: string }>
+
+  // Already on the list and not ticked: leave it. Ticked off earlier: put it
+  // back rather than adding a second row. Said twice in one breath: once.
+  const seen = new Set<string>()
+  const toInsert: typeof drafts = []
+  const toRestore: ItemRow[] = []
+  const alreadyThere: string[] = []
+  for (const draft of drafts) {
+    const key = itemKey(draft.name)
+    if (seen.has(key)) continue
+    seen.add(key)
+    const match = existing.get(key)
+    if (!match) toInsert.push(draft)
+    else if (match.checked) toRestore.push(match)
+    else alreadyThere.push(match.name)
   }
 
   const base = Date.now()
-  const { data, error } = await db
-    .from('items')
-    .insert(
-      drafts.map((draft, index) => ({
+  if (toInsert.length > 0) {
+    const { error } = await db.from('items').insert(
+      toInsert.map((draft, index) => ({
         list_id: token.list_id,
         name: draft.name,
         quantity: draft.quantity,
-        category: categorise(draft.name),
+        category: categoriseWithRules(draft.name, rules),
         source: 'siri',
         // No JWT on this request, so the trigger leaves added_by alone and
         // trusts what we send — the token's owner is the actor.
@@ -304,20 +241,36 @@ async function handleAdd(
         sort_order: base + index,
       })),
     )
-    .select('id, name, quantity, category, checked')
-
-  if (error) {
-    console.error('siri/add insert failed', error)
-    return speak('I couldn’t add that to your list just now. Try again in a moment.', {}, false)
+    if (error) {
+      console.error('siri/add insert failed', error)
+      return speak('I couldn’t add that to your list just now. Try again in a moment.', {}, false)
+    }
   }
 
-  const added = (data ?? []) as ItemRow[]
-  const names = added.map((item) => spokenItem(item))
+  if (toRestore.length > 0) {
+    const { error } = await db
+      .from('items')
+      .update({ checked: false, checked_by: null, checked_at: null })
+      .in('id', toRestore.map((item) => item.id))
+    if (error) {
+      console.error('siri/add could not restore ticked items', error)
+      return speak('I couldn’t add that to your list just now. Try again in a moment.', {}, false)
+    }
+  }
 
-  return speak(
-    `Added ${added.length} ${plural(added.length, 'item', 'items')}: ${listToSentence(names)}.`,
-    { added: added.map((item) => ({ name: item.name, quantity: item.quantity })) },
-  )
+  const added = [...toInsert.map(spokenItem), ...toRestore.map((item) => item.name)]
+  const parts: string[] = []
+  if (added.length > 0) parts.push(`Added ${listToSentence(added)}.`)
+  if (alreadyThere.length > 0) {
+    parts.push(
+      `${listToSentence(alreadyThere)} ${plural(alreadyThere.length, 'was', 'were')} already on the list.`,
+    )
+  }
+
+  return speak(parts.join(' '), {
+    added: added.length,
+    already: alreadyThere,
+  }, added.length > 0)
 }
 
 async function handleRead(db: SupabaseClient, token: TokenRow): Promise<Response> {
@@ -532,12 +485,12 @@ Deno.serve(async (request: Request): Promise<Response> => {
   let response: Response
   switch (body.action) {
     case 'add':
-      response = await handleAdd(db, token, body.text)
+      response = await handleAdd(db, token, (list as { household_id: string }).household_id, body.text)
       // Only nudge housemates about an add that actually happened. speak()
       // always answers 200, so success is the ok flag in the body.
       const added = ((await response.clone().json()) as { ok?: unknown }).ok === true
       if (added && body.text) {
-        const clean = tidy(body.text)
+        const clean = stripRequest(body.text)
         const householdId = (list as { household_id: string }).household_id
         // Never block Siri's voice reply on the push — but keep the isolate
         // alive until it is sent, or the runtime may kill the request mid-way.
