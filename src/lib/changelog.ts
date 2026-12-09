@@ -27,6 +27,15 @@ export const highlightImportance = (h: Highlight): Importance => (typeof h === '
 
 export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: '1.5.4',
+    date: 'December 2026',
+    title: 'A proper tap',
+    summary: 'The hand in the Siri guide now really taps.',
+    highlights: [
+      { text: 'In the Siri guide, the hand glides over, presses the button (which dips under it) and sends out a ripple.', importance: 1 },
+    ],
+  },
+  {
     version: '1.5.3',
     date: 'December 2026',
     title: 'Add bar back in view',

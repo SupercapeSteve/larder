@@ -461,17 +461,36 @@ const GUIDE_CSS = `
 @keyframes sg-spin { to { rotate: 360deg; } }
 @keyframes sg-pulse { 50% { scale: 1.12; } }
 
-.sg-tap { position: absolute; left: calc(56% - 7.5px); top: calc(50% - 2.5px); display: block; width: 20px; height: 20px; transform-origin: 7.5px 2.5px; color: #111; animation: sg-press 2.4s ease-in-out infinite; }
+.sg-tap { position: absolute; left: calc(56% - 7.5px); top: calc(50% - 2.5px); display: block; width: 20px; height: 20px; transform-origin: 7.5px 2.5px; color: #111; animation: sg-press 3s infinite; }
 /* A white hand with a dark outline, like a real pointer: readable on the blue
    Shortcuts button and on Larder's light card alike. */
 .sg-tap svg { fill: #fff; stroke: #111; stroke-width: 1.75; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
 .sg-ripple { position: absolute; left: -1.5px; top: -6.5px; width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.55);
   box-shadow: 0 0 0 1px rgba(0,0,0,.18);
-  animation: sg-ripple 2.4s ease-out infinite; }
-@keyframes sg-press { 0%, 100% { transform: translate(6px, 8px); } 40%, 55% { transform: translate(0, 0) scale(.92); } }
-@keyframes sg-ripple { 0%, 40% { transform: scale(0); opacity: 0; } 45% { opacity: .9; } 80%, 100% { transform: scale(2.6); opacity: 0; } }
+  animation: sg-ripple 3s ease-out infinite; }
+/* The hand glides in from the corner, settles, presses (the button dips with
+   it), lets go and drifts away, then the loop starts over. */
+@keyframes sg-press {
+  0% { transform: translate(16px, 20px) rotate(-8deg); opacity: 0; }
+  10% { opacity: 1; }
+  30% { transform: translate(0, 0) rotate(0deg); animation-timing-function: ease-in; }
+  /* The click: the finger lifts a touch, then pushes down and squashes. */
+  35% { transform: translate(0, -3px) rotate(-4deg); animation-timing-function: ease-in; }
+  41% { transform: translate(0, 1px) rotate(6deg) scale(.86, .78); animation-timing-function: ease-out; }
+  46% { transform: translate(0, 0) rotate(0deg) scale(1.06, 1.06); }
+  52% { transform: translate(0, 0) scale(1); }
+  72% { transform: translate(0, 0); opacity: 1; animation-timing-function: ease-in; }
+  90%, 100% { transform: translate(16px, 20px) rotate(-8deg); opacity: 0; }
+}
+@keyframes sg-ripple { 0%, 40% { transform: scale(0); opacity: 0; } 43% { opacity: .95; } 72%, 100% { transform: scale(2.8); opacity: 0; } }
+/* A second, thinner ring that trails the first: reads as a "click". */
+.sg-ripple::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.9);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.15); animation: sg-ring 3s ease-out infinite; }
+@keyframes sg-ring { 0%, 42% { transform: scale(.4); opacity: 0; } 45% { opacity: 1; } 80%, 100% { transform: scale(1.9); opacity: 0; } }
+*:has(> .sg-tap) { animation: sg-btn 3s infinite; }
+@keyframes sg-btn { 0%, 36%, 56%, 100% { transform: none; filter: none; } 42%, 48% { transform: scale(.95); filter: brightness(.88); } }
 
-.sg-toast { animation: sg-toast 2.4s ease-in-out infinite; }
+.sg-toast { animation: sg-toast 3s ease-in-out infinite; }
 @keyframes sg-toast { 0%, 50% { opacity: 0; transform: translateY(10px); } 62%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
 .sg-said { display: flex; align-items: center; gap: .5rem; width: fit-content; max-width: 100%; padding: .5rem .8rem;
@@ -480,7 +499,10 @@ const GUIDE_CSS = `
 
 @media (prefers-reduced-motion: reduce) {
   .sg-b, .sg-toast { animation: none; opacity: 1; }
-  .sg-orb, .sg-tap, .sg-ripple { animation: none; }
-  .sg-ripple { display: none; }
+  .sg-orb { animation: none; }
+  /* Reduce Motion: no gliding, just a gentle tap in place. */
+  .sg-tap { animation: sg-press-still 3s ease-in-out infinite; }
+  *:has(> .sg-tap) { animation: none; }
+@keyframes sg-press-still { 0%, 36%, 56%, 100% { transform: none; } 44% { transform: scale(.88); } }
 }
 `
