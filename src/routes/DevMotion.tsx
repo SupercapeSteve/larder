@@ -5,6 +5,8 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { RoleSheet } from '@/components/RoleSheet'
 import { StaplesSheet } from '@/components/StaplesSheet'
 import { FullPageSpinner } from '@/components/ui'
+import { NavGroup, NavRow, ScreenHero, SettingsSection } from '@/components/settings'
+import { LayoutList, Mic } from 'lucide-react'
 import { ItemRow } from '@/components/ItemRow'
 import { animateList } from '@/lib/listMotion'
 import type { Item } from '@/types/database'
@@ -28,6 +30,14 @@ export default function DevMotion() {
   if (skeleton) return <FullPageSpinner />
   return (
     <AppShell header={<h1 className="py-3 text-lg font-semibold">Motion harness</h1>}>
+      <div className="space-y-6 py-4">
+        <ScreenHero eyebrow="Household" title="Mayerhofer Home" subtitle="3 members · you're an owner" />
+        <NavGroup>
+          <NavRow to="/dev/motion" icon={<LayoutList className="h-[18px] w-[18px]" />} tone="green" title="Aisles" subtitle="See what's in each aisle and correct it" />
+          <NavRow to="/dev/motion" icon={<Mic className="h-[18px] w-[18px]" />} tone="purple" title="Siri & Shortcuts" subtitle="Add to the list by voice" />
+        </NavGroup>
+        <SettingsSection title="Invite code" description="Read it out or send it over."><div className="p-4">CXT7NJ</div></SettingsSection>
+      </div>
       <div className="flex flex-col gap-2 py-4">
         <button className="btn-primary" onClick={() => setSheet('confirm')}>Confirm dialog</button>
         <button className="btn-primary" onClick={() => setSheet('role')}>Role sheet</button>

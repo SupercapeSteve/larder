@@ -27,6 +27,17 @@ export const highlightImportance = (h: Highlight): Importance => (typeof h === '
 
 export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: '1.5.0',
+    date: 'December 2026',
+    title: 'A fresh coat of paint',
+    summary: 'Settings, Household, Aisles and Patch notes get the same look as the Siri guide.',
+    highlights: [
+      { text: 'Settings, Household, Aisles and Patch notes open with a colourful banner, and menus use iPhone-style coloured icons.', importance: 2 },
+      { text: 'Fixed an empty strip at the bottom of the screen in the installed app.', importance: 2 },
+      { text: 'The Siri guide’s “Set it up” button no longer knocks the screen out of place.', importance: 1 },
+    ],
+  },
+  {
     version: '1.4.2',
     date: 'December 2026',
     title: 'Catch up on what you missed',

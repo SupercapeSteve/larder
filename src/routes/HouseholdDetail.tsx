@@ -19,7 +19,7 @@ import { Avatar } from '@/components/Avatar'
 import { ErrorBanner, FullPageSpinner, Spinner, TextField } from '@/components/ui'
 import { ErrorState } from '@/components/ErrorState'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { SettingsSection } from '@/components/settings'
+import { SettingsSection, NavGroup, NavRow, ScreenHero } from '@/components/settings'
 import { useToast } from '@/components/Toast'
 import {
   useHouseholds,
@@ -120,7 +120,30 @@ export default function HouseholdDetail() {
         </div>
       }
     >
-      <div className="space-y-6 py-4 pb-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
+      <div className="py-4">
+        <ScreenHero
+          eyebrow="Household"
+          title={household.name}
+          subtitle={`${members.length} ${members.length === 1 ? 'member' : 'members'} · you're ${myRole === 'admin' || myRole === 'owner' ? 'an' : 'a'} ${ROLE_LABEL[myRole].toLowerCase()}`}
+        >
+          <div className="flex items-center">
+            {members.slice(0, 5).map((member, index) => (
+              <span key={member.userId} className="rounded-full ring-2 ring-white/40" style={{ marginLeft: index ? -10 : 0 }}>
+                <Avatar
+                  userId={member.userId}
+                  displayName={member.displayName}
+                  emoji={member.avatarEmoji}
+                  color={member.avatarColor}
+                  imageUrl={member.avatarUrl}
+                  size="sm"
+                />
+              </span>
+            ))}
+            {members.length > 5 ? <span className="ml-2 text-xs font-medium text-white/80">+{members.length - 5}</span> : null}
+          </div>
+        </ScreenHero>
+      </div>
+      <div className="space-y-6 pb-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
         <div className="space-y-6">
           <NameSection
             householdId={household.id}
@@ -168,29 +191,22 @@ export default function HouseholdDetail() {
             </SettingsSection>
           ) : null}
 
-          <div className="space-y-3">
-            <Link to={`/h/${household.id}/aisles`} className="card flex items-center gap-3 px-4 py-4">
-              <LayoutList className="h-5 w-5 shrink-0 text-larder-600 dark:text-larder-400" aria-hidden />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-sm font-medium text-larder-950 dark:text-larder-50">Aisles</span>
-                <span className="text-xs text-larder-600 dark:text-larder-400">
-                  See what's in each aisle and correct it
-                </span>
-              </span>
-            </Link>
-
-            <Link to={`/h/${household.id}/siri`} className="card flex items-center gap-3 px-4 py-4">
-              <Mic className="h-5 w-5 shrink-0 text-larder-600 dark:text-larder-400" aria-hidden />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-sm font-medium text-larder-950 dark:text-larder-50">
-                  Siri &amp; Shortcuts
-                </span>
-                <span className="text-xs text-larder-600 dark:text-larder-400">
-                  Add to the list by voice
-                </span>
-              </span>
-            </Link>
-          </div>
+          <NavGroup>
+            <NavRow
+              to={`/h/${household.id}/aisles`}
+              icon={<LayoutList className="h-[18px] w-[18px]" />}
+              tone="green"
+              title="Aisles"
+              subtitle="See what's in each aisle and correct it"
+            />
+            <NavRow
+              to={`/h/${household.id}/siri`}
+              icon={<Mic className="h-[18px] w-[18px]" />}
+              tone="purple"
+              title="Siri & Shortcuts"
+              subtitle="Add to the list by voice"
+            />
+          </NavGroup>
         </div>
 
         {/* ── Members ───────────────────────────────────────────────────── */}

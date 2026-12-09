@@ -5,7 +5,7 @@ import { ArrowLeft, Sparkles, Trash2, Wand2 } from 'lucide-react'
 import { AppShell } from '@/components/AppShell'
 import { FullPageSpinner } from '@/components/ui'
 import { ErrorState } from '@/components/ErrorState'
-import { SettingsSection } from '@/components/settings'
+import { ScreenHero, SettingsSection } from '@/components/settings'
 import { useToast } from '@/components/Toast'
 import { useDefaultList, useHouseholds } from '@/hooks/useHouseholds'
 import { useItems, useUpdateItem } from '@/hooks/useItems'
@@ -151,6 +151,11 @@ export default function Aisles() {
       }
     >
       <div className="space-y-6 py-4 pb-12">
+        <ScreenHero
+          eyebrow="Aisles"
+          title="Where everything goes"
+          subtitle={`${items.length} ${items.length === 1 ? 'item' : 'items'} across ${usedCategories.length} ${usedCategories.length === 1 ? 'aisle' : 'aisles'}. Move one and Larder remembers.`}
+        />
         {canEdit && misfiled.length > 0 ? (
           <section className="card p-4 min-[380px]:p-5">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-larder-950 dark:text-larder-50">

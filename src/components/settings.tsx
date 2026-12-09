@@ -1,5 +1,78 @@
 import { useId, type ReactNode } from 'react'
-import { Check } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
+import { Link } from '@/components/Link'
+
+/* ── Screen hero ──────────────────────────────────────────────────────────── */
+
+/** The gradient banner at the top of a screen, in the Siri guide's style. */
+export function ScreenHero({
+  eyebrow,
+  title,
+  subtitle,
+  leading,
+  children,
+}: {
+  eyebrow?: string
+  title: ReactNode
+  subtitle?: ReactNode
+  /** Shown left of the title, e.g. an avatar. */
+  leading?: ReactNode
+  /** Extra content under the title, e.g. an avatar stack. */
+  children?: ReactNode
+}) {
+  return (
+    <section className="hero p-5 min-[380px]:p-6">
+      <div className="flex items-center gap-4">
+        {leading}
+        <div className="min-w-0 flex-1">
+          {eyebrow ? (
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-white/70">{eyebrow}</p>
+          ) : null}
+          <h2 className="mt-0.5 break-words text-2xl font-bold leading-tight tracking-tight">{title}</h2>
+          {subtitle ? <p className="mt-1 text-sm text-white/80">{subtitle}</p> : null}
+        </div>
+      </div>
+      {children ? <div className="mt-4">{children}</div> : null}
+    </section>
+  )
+}
+
+/* ── Navigation row ───────────────────────────────────────────────────────── */
+
+export type TileTone = 'green' | 'blue' | 'purple' | 'orange' | 'pink' | 'red' | 'slate' | 'accent'
+
+/** An iOS Settings-style row: coloured icon tile, title, subtitle, chevron. */
+export function NavRow({
+  to,
+  icon,
+  tone,
+  title,
+  subtitle,
+}: {
+  to: string
+  icon: ReactNode
+  tone: TileTone
+  title: string
+  subtitle?: string
+}) {
+  return (
+    <Link to={to} className="nav-row flex items-center gap-3 px-4 py-3">
+      <span className={`icon-tile tile-${tone}`} aria-hidden>
+        {icon}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-[0.9375rem] font-medium text-larder-950 dark:text-larder-50">{title}</span>
+        {subtitle ? <span className="text-xs text-larder-600 dark:text-larder-400">{subtitle}</span> : null}
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-larder-400" aria-hidden />
+    </Link>
+  )
+}
+
+/** Wraps NavRows in one grouped card, like an iOS Settings group. */
+export function NavGroup({ children }: { children: ReactNode }) {
+  return <div className="card divide-y divide-larder-200 overflow-hidden dark:divide-larder-800">{children}</div>
+}
 
 /* ── Section ──────────────────────────────────────────────────────────────── */
 
@@ -15,7 +88,7 @@ export function SettingsSection({
   const id = useId()
   return (
     <section aria-labelledby={id}>
-      <h2 id={id} className="mb-1 px-1 text-sm font-semibold text-larder-700 dark:text-larder-300">
+      <h2 id={id} className="mb-1 px-1 text-[1.05rem] font-bold tracking-tight text-larder-950 dark:text-larder-50">
         {title}
       </h2>
       {description ? (

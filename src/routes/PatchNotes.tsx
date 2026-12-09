@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { ScreenHero } from '@/components/settings'
 import { ArrowLeft, Check, Sparkles } from 'lucide-react'
 import { AppShell } from '@/components/AppShell'
 import { CURRENT_VERSION, LAST_SEEN_VERSION_KEY, PATCH_NOTES, highlightText } from '@/lib/changelog'
@@ -29,6 +30,7 @@ export default function PatchNotes() {
       }
     >
       <div className="space-y-4 py-4 pb-12">
+        <ScreenHero eyebrow="What's new" title={`Larder v${PATCH_NOTES[0].version}`} subtitle={PATCH_NOTES[0].summary} />
         {PATCH_NOTES.map((release, index) => {
           const isLatest = index === 0
           return (

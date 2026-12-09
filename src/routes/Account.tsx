@@ -8,7 +8,7 @@ import { usePushNotifications } from '@/hooks/usePushNotifications'
 import { AppShell } from '@/components/AppShell'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ErrorBanner, Spinner, SuccessBanner, TextField } from '@/components/ui'
-import { ChoiceRow, InfoRow, SettingsSection, ToggleRow } from '@/components/settings'
+import { ChoiceRow, InfoRow, SettingsSection, ToggleRow, ScreenHero } from '@/components/settings'
 import { useToast } from '@/components/Toast'
 import { useAuth, useProfile, useUpdateProfile } from '@/hooks/useAuth'
 import { Avatar } from '@/components/Avatar'
@@ -56,7 +56,10 @@ export default function Account() {
         </div>
       }
     >
-      <div className="space-y-6 py-4 pb-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
+      <div className="py-4">
+        <ProfileHero />
+      </div>
+      <div className="space-y-6 pb-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
         <div className="space-y-6">
           <NameSection />
           <AvatarSection />
@@ -133,9 +136,11 @@ export default function Account() {
             to="/patch-notes"
             className="card flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-larder-100 dark:hover:bg-larder-800/70"
           >
-            <Sparkles className="h-5 w-5 shrink-0 text-larder-600 dark:text-larder-400" aria-hidden />
+            <span className="icon-tile tile-orange" aria-hidden>
+              <Sparkles className="h-[18px] w-[18px]" />
+            </span>
             <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-2 text-sm font-medium text-larder-950 dark:text-larder-50">
+              <span className="flex items-center gap-2 text-[0.9375rem] font-medium text-larder-950 dark:text-larder-50">
                 <span>Patch notes</span>
                 <span className="rounded-full bg-larder-100 px-2 py-0.5 text-[11px] font-semibold text-larder-700 dark:bg-larder-800 dark:text-larder-300">
                   v{CURRENT_VERSION}
@@ -588,5 +593,29 @@ function PasswordSection() {
         </button>
       )}
     </SettingsSection>
+  )
+}
+
+function ProfileHero() {
+  const { user } = useAuth()
+  const { data: profile } = useProfile()
+  return (
+    <ScreenHero
+      eyebrow="Your profile"
+      title={profile?.display_name ?? 'You'}
+      subtitle={user?.email ?? undefined}
+      leading={
+        <span className="rounded-full ring-2 ring-white/40">
+          <Avatar
+            userId={user?.id ?? null}
+            displayName={profile?.display_name ?? null}
+            emoji={profile?.avatar_emoji ?? null}
+            color={profile?.avatar_color ?? null}
+            imageUrl={profile?.avatar_url ?? null}
+            size="lg"
+          />
+        </span>
+      }
+    />
   )
 }

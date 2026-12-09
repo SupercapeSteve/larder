@@ -112,3 +112,4 @@ Corrections to the Carbon handoff above, checked against the code and production
 - **Loading:** `FullPageSpinner` is a screen-shaped skeleton inside `AppShell`.
 - **Harness:** `/dev/motion` (DEV only, not in production builds) mounts sheets, rows and the skeleton with fake data, for checking motion without signing in.
 - **Patch notes:** tag each highlight with `importance` (3 headline, 2 default, 1 small, 0 replaced later). `WhatsNewModal` shows `changesSince(lastSeenVersion)`: every newer release merged, most important first.
+- **Look:** screens open with `ScreenHero` and navigate with `NavGroup`/`NavRow` (coloured `icon-tile`s) from `components/settings.tsx`; gradients use the accent vars so they follow the user's colour. Never use `#hash` links: scroll `#main` instead (the app frame must not scroll). With no keyboard, `#root` is sized from `<html>`, not the visual viewport (iOS standalone reports it a status bar short).
