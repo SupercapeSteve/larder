@@ -7,6 +7,7 @@ import { StaplesSheet } from '@/components/StaplesSheet'
 import { FullPageSpinner } from '@/components/ui'
 import { NavGroup, NavRow, ScreenHero, SettingsSection } from '@/components/settings'
 import { LayoutList, Mic } from 'lucide-react'
+import { ProgressHero } from '@/routes/ListScreen'
 import { ItemRow } from '@/components/ItemRow'
 import { animateList } from '@/lib/listMotion'
 import type { Item } from '@/types/database'
@@ -31,6 +32,7 @@ export default function DevMotion() {
   return (
     <AppShell header={<h1 className="py-3 text-lg font-semibold">Motion harness</h1>}>
       <div className="space-y-6 py-4">
+        <ProgressHero total={items.length} done={items.filter((i) => i.checked).length} />
         <ScreenHero eyebrow="Household" title="Mayerhofer Home" subtitle="3 members · you're an owner" />
         <NavGroup>
           <NavRow to="/dev/motion" icon={<LayoutList className="h-[18px] w-[18px]" />} tone="green" title="Aisles" subtitle="See what's in each aisle and correct it" />

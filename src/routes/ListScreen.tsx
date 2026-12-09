@@ -812,6 +812,11 @@ export default function ListScreen() {
           </div>
         ) : null}
 
+        {/* ── Progress banner (main list) ────────────────────────────────── */}
+        {!activeSublist && !filtering && scopedItems.length > 0 ? (
+          <ProgressHero total={scopedItems.length} done={checkedInScope.length} />
+        ) : null}
+
         {/* ── Active sub-list context card ───────────────────────────────── */}
         {activeSublist ? (
           <div className="card flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
@@ -1027,9 +1032,16 @@ export default function ListScreen() {
                     >
                       <span
                         id={`cat-${category}`}
-                        className="flex min-w-0 items-center gap-2 text-sm font-semibold text-larder-800 dark:text-larder-200"
+                        className="flex min-w-0 items-center gap-2.5 text-[0.95rem] font-bold tracking-tight text-larder-950 dark:text-larder-50"
                       >
-                        {preferences.showEmoji ? <span aria-hidden>{CATEGORY_EMOJI[category]}</span> : null}
+                        {preferences.showEmoji ? (
+                          <span
+                            aria-hidden
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-larder-100 text-[15px] dark:bg-larder-800"
+                          >
+                            {CATEGORY_EMOJI[category]}
+                          </span>
+                        ) : null}
                         <span className="truncate">{category}</span>
                         <span className="sr-only">, {CATEGORY_DESCRIPTION[category]},</span>
                         <span className="font-normal text-larder-500">{categoryItems.length}</span>
@@ -1377,5 +1389,44 @@ function ListSkeleton() {
         </div>
       ))}
     </div>
+  )
+}
+
+/**
+ * The list's banner, in the Siri guide's style: how much is left to get, with
+ * a ring that fills as things go in the basket.
+ */
+export function ProgressHero({ total, done }: { total: number; done: number }) {
+  const left = total - done
+  const fraction = total === 0 ? 0 : done / total
+  const r = 22
+  const circumference = 2 * Math.PI * r
+  return (
+    <section className="hero flex items-center gap-4 p-4 min-[380px]:p-5" aria-live="polite">
+      <svg viewBox="0 0 56 56" className="h-14 w-14 shrink-0 -rotate-90" aria-hidden>
+        <circle cx="28" cy="28" r={r} fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="6" />
+        <circle
+          cx="28"
+          cy="28"
+          r={r}
+          fill="none"
+          stroke="#fff"
+          strokeWidth="6"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - fraction)}
+          style={{ transition: 'stroke-dashoffset 600ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+        />
+      </svg>
+      <div className="min-w-0">
+        <p className="text-[11px] font-semibold uppercase tracking-widest text-white/70">Shopping list</p>
+        <h2 className="text-xl font-bold leading-tight tracking-tight">
+          {left === 0 ? 'All in the basket!' : `${left} to get`}
+        </h2>
+        <p className="text-sm text-white/80">
+          {done === 0 ? 'Nothing in the basket yet' : `${done} of ${total} in the basket`}
+        </p>
+      </div>
+    </section>
   )
 }
