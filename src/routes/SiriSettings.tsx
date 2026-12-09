@@ -101,6 +101,12 @@ export default function SiriSettings() {
                 Say <strong>“Hey Siri, {SIRI_PHRASE}”</strong>, then say what you need, like “milk,
                 eggs and two loaves of bread”. Things already on the list aren’t added twice.
               </p>
+              <Link
+                to="/siri-guide"
+                className="mt-2 inline-flex min-h-tap items-center text-sm font-semibold text-larder-700 underline-offset-2 hover:underline dark:text-larder-300"
+              >
+                See the step-by-step guide →
+              </Link>
             </div>
           </div>
 

@@ -23,6 +23,7 @@ import SiriSettings from '@/routes/SiriSettings'
 import Account from '@/routes/Account'
 import PatchNotes from '@/routes/PatchNotes'
 import NotFound from '@/routes/NotFound'
+import { SiriGuide } from '@/routes/SiriGuide'
 
 function AuthLinkLanding() {
   useAuthLinkLanding()
@@ -54,6 +55,7 @@ export default function App() {
                       session themselves, so gating them either way locks someone out. */}
                   <Route path="/update-password" element={<UpdatePassword />} />
                   <Route path="/confirm" element={<Confirm />} />
+                  <Route path="/siri-guide" element={<SiriGuide />} />
 
                   <Route element={<PublicOnlyRoute />}>
                     <Route path="/signin" element={<SignIn />} />
