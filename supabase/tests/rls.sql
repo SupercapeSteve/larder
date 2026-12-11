@@ -866,6 +866,12 @@ begin
   if n <> 0 then raise exception 'FAIL: an old app saw a private list'; end if;
   select count(*) into n from public.sublist_items where sublist_id = sid_priv;
   if n <> 0 then raise exception 'FAIL: an old app saw a private list''s links'; end if;
+  select count(*) into n from public.items where id = iid_priv;
+  if n <> 0 then raise exception 'FAIL: an old app saw a private item'; end if;
+  with u as (update public.items set category = 'Other' where id = iid_priv returning 1) select count(*) into n from u;
+  if n <> 0 then raise exception 'FAIL: an old app changed a private item'; end if;
+  with d as (delete from public.items where id = iid_priv returning 1) select count(*) into n from d;
+  if n <> 0 then raise exception 'FAIL: an old app deleted a private item'; end if;
   perform set_config('request.headers', new_app, true);
   select count(*) into n from public.sublists where id = sid_priv;
   if n <> 1 then raise exception 'FAIL: the owner could not see their private list'; end if;

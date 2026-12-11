@@ -222,6 +222,9 @@ async function handleAdd(
     : null
   // Adding to your own "Only me" list makes the new items private too.
   const privateTarget = Boolean(target?.private_to)
+  // Set on every reply that touched something private, so the entry point
+  // doesn't push the spoken words to the household.
+  let touchedPrivate = privateTarget
   if (existingError) {
     console.error('siri/add could not read the list', existingError)
     return speak('I couldn’t reach your list just now. Try again in a moment.', {}, false)
@@ -296,6 +299,8 @@ async function handleAdd(
     }
   }
 
+  if (toRestore.some((item) => item.private_to)) touchedPrivate = true
+
   const added = [
     ...toInsert.map((d) => (d.forWhom ? `${spokenItem(d)} for ${d.forWhom}` : spokenItem(d))),
     ...toRestore.map((item) => item.name),
@@ -310,23 +315,25 @@ async function handleAdd(
       ...toRestore.filter(linkable).map((i) => i.id),
       ...alreadyThere.filter(linkable).map((i) => i.id),
     ]
-    const { error } = await db
-      .from('sublist_items')
-      .upsert(
-        ids.map((item_id) => ({ sublist_id: target.id, item_id, list_id: token.list_id })),
-        { onConflict: 'sublist_id,item_id', ignoreDuplicates: true },
-      )
+    const { error } = ids.length === 0
+      ? { error: null }
+      : await db
+        .from('sublist_items')
+        .upsert(
+          ids.map((item_id) => ({ sublist_id: target.id, item_id, list_id: token.list_id })),
+          { onConflict: 'sublist_id,item_id', ignoreDuplicates: true },
+        )
     if (error) {
       console.error('siri/add could not link items to the named list', error)
       const what = added.length > 0 ? `Added ${listToSentence(added)} to your list, but` : 'I'
       return speak(`${what} couldn’t put ${plural(ids.length, 'it', 'them')} on ${target.name}.`, { added: added.length }, added.length > 0)
     }
-    const all = [...added, ...alreadyThere.map((item) => item.name)]
+    const all = [...added, ...alreadyThere.filter(linkable).map((item) => item.name)]
     return speak(`Added ${listToSentence(all)} to ${target.name}.`, {
       added: added.length,
       list: target.name,
       // Tells the entry point not to push this to the household.
-      private: privateTarget,
+      private: touchedPrivate,
     }, true)
   }
 
@@ -344,6 +351,7 @@ async function handleAdd(
   return speak(parts.join(' '), {
     added: added.length,
     already: alreadyThere.map((item) => item.name),
+    private: touchedPrivate,
   }, added.length > 0)
 }
 
