@@ -140,7 +140,7 @@ Approved plan: (1) departments + catalog, (2) real lists + tile grid + templates
 - **Siri named lists:** `requestedList()` / `matchListName()` in `catalog.ts` (tested). The item always goes on the main list; if the name matches exactly one list it is linked there too (already-there items get linked, not refused). No match → main list, and Siri says so. Lists are never created by voice.
 - **RLS proof run:** copy `supabase/tests/rls.sql` to a `20261299000000_TEMP_rls.sql` migration, `db push --remote --yes`, delete it, then `migration repair --status reverted 20261299000000 --remote --yes`. A clean push means every assertion passed (each raises on failure).
 
-## Claude — 2026-12-11 (v1.9.0, release 3 of 5: "Prices, budgets and who it's for")
+## Claude — 2026-12-10 (v1.9.0, release 3 of 5: "Prices, budgets and who it's for")
 
 - **Columns:** `items.price` (numeric, whole line), `for_whom`, `store`, `link` (http/https only, checked in SQL and by `normaliseLink`); `sublists.budget`; `households.currency` (ISO 4217, null = `guessCurrency()` from the device region). All nullable; old clients never send them.
 - **Households:** the browser may only UPDATE `name` and `currency` (column grant). `join_code` changes only through `regenerate_join_code`.

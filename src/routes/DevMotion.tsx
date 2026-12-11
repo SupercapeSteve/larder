@@ -7,7 +7,7 @@ import { StaplesSheet } from '@/components/StaplesSheet'
 import { FullPageSpinner } from '@/components/ui'
 import { NavGroup, NavRow, ScreenHero, SettingsSection } from '@/components/settings'
 import { LayoutList, Mic } from 'lucide-react'
-import { EmptyState, ProgressHero } from '@/routes/ListScreen'
+import { BudgetLine, EmptyState, ProgressHero } from '@/routes/ListScreen'
 import { Tip } from '@/components/Tip'
 import { ConnectionIndicator } from '@/components/ConnectionIndicator'
 import { ItemRow } from '@/components/ItemRow'
@@ -66,6 +66,12 @@ export default function DevMotion() {
             ))}
             <AddTile label="New list" onClick={() => setSheet('templates')} />
           </TileGrid>
+        </div>
+        <div id="dev-budget" className="hero space-y-3 p-4">
+          <BudgetLine total={86.5} inBasket={20} budget={null} currency="AUD" />
+          <BudgetLine total={340} inBasket={120} budget={500} currency="AUD" />
+          <BudgetLine total={500} inBasket={500} budget={500} currency="AUD" />
+          <BudgetLine total={612.4} inBasket={300} budget={500} currency="AUD" />
         </div>
         <div id="dev-households"><HouseholdTiles households={HOUSEHOLDS} currentId="a1b2c3" /></div>
         <ProgressHero total={items.length} done={items.filter((i) => i.checked).length} />

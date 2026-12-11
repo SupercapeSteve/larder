@@ -291,7 +291,9 @@ export default function ListScreen() {
       total += i.price
       if (i.checked) inBasket += i.price
     }
-    return { total, inBasket, priced }
+    // Cents, so a total that exactly meets the budget never reads "$0.00 over".
+    const cents = (n: number) => Math.round(n * 100) / 100
+    return { total: cents(total), inBasket: cents(inBasket), priced }
   }, [scopedItems])
 
   // Offered in the item sheet: housemates and people/stores already used.
@@ -1660,7 +1662,7 @@ export function ProgressHero({ total, done, spend }: { total: number; done: numb
 
 
 /** "$120 of $500 budget" with a bar, or "$120 so far" when there's no budget. */
-function BudgetLine({
+export function BudgetLine({
   total,
   inBasket,
   budget,

@@ -469,7 +469,8 @@ function CurrencySection({
 }) {
   const setCurrency = useSetHouseholdCurrency(householdId)
   const { showToast } = useToast()
-  const shown = currencyOf({ currency })
+  // Show the new choice straight away; the household refetch catches up after.
+  const shown = setCurrency.isPending && setCurrency.variables ? setCurrency.variables : currencyOf({ currency })
   const known = CURRENCIES.some((c) => c.code === shown)
 
   return (
@@ -490,12 +491,13 @@ function CurrencySection({
             id="household-currency"
             value={shown}
             disabled={setCurrency.isPending}
-            onChange={(e) =>
-              setCurrency.mutate(e.target.value, {
-                onSuccess: () => showToast({ message: `Prices now show in ${e.target.value}.` }),
+            onChange={(e) => {
+              const next = e.target.value
+              setCurrency.mutate(next, {
+                onSuccess: () => showToast({ message: `Prices now show in ${next}.` }),
                 onError: (err) => showToast({ message: (err as Error).message, tone: 'error' }),
               })
-            }
+            }}
             className="field w-auto max-w-[14rem] py-2 text-sm"
           >
             {known ? null : <option value={shown}>{shown}</option>}

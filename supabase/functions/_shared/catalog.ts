@@ -749,6 +749,26 @@ export function splitItems(raw: string): string[] {
     .filter((part) => part.length > 0)
 }
 
+/**
+ * "a book for Mia" → { name: "a book", forWhom: "Mia" }, but only when "Mia"
+ * is someone the household knows (a member, or a name already used). Anything
+ * else stays part of the item: "chips for the party", "food for the dog".
+ */
+export function splitForWhom(
+  item: string,
+  knownNames: readonly string[],
+): { name: string; forWhom: string | null } {
+  const found = /^(.*\S)\s+for\s+(.{1,60})$/i.exec(item.trim())
+  if (!found) return { name: item, forWhom: null }
+  const said = normalize(found[2])
+  const bare = said.replace(/^(?:my|our)\s+/, '')
+  const match = knownNames.find((n) => {
+    const known = normalize(n)
+    return known.length > 0 && (known === said || known === bare)
+  })
+  return match ? { name: found[1].trim(), forWhom: match.trim() } : { name: item, forWhom: null }
+}
+
 /** Names that mean the household's main list rather than one of its lists. */
 const MAIN_LIST_WORDS = new Set(['shopping', 'grocery', 'groceries', 'main', 'larder', 'normal', 'usual', 'big'])
 

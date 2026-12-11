@@ -1,4 +1,4 @@
-import { classify, matchListName, requestedList, splitItems, stripRequest } from '../supabase/functions/_shared/catalog.ts'
+import { classify, matchListName, requestedList, splitForWhom, splitItems, stripRequest } from '../supabase/functions/_shared/catalog.ts'
 import { LIST_TEMPLATES } from '../src/lib/listTemplates.ts'
 const cases: Array<[string, string]> = [
   ['shampoo','Health'],['ham','Deli'],['eggplant','Produce'],['eggs','Dairy'],['chocolate milk','Dairy'],
@@ -79,3 +79,29 @@ for (const [said, want] of listCases) {
 if (requestedList('add rope to the camping list') !== 'camping') { listFail++; console.log('LIST FAIL camping not heard') }
 console.log(`${listCases.length + 1 - listFail}/${listCases.length + 1} named-list cases pass`)
 if (fail + listFail > 0) process.exitCode = 1
+
+// Siri: "for <name>" only when the household knows the name.
+const known = ['Mia', 'Dad', 'Nicolas']
+const forCases: Array<[string, string, string | null]> = [
+  ['a book for Mia', 'a book', 'Mia'],
+  ['lego for mia', 'lego', 'Mia'],
+  ['socks for my dad', 'socks', 'Dad'],
+  ['chips for the party', 'chips for the party', null],
+  ['food for the dog', 'food for the dog', null],
+  ['a present for Sam', 'a present for Sam', null],
+  ['milk', 'milk', null],
+]
+let forFail = 0
+for (const [said, name, who] of forCases) {
+  const got = splitForWhom(said, known)
+  if (got.name !== name || got.forWhom !== who) { forFail++; console.log('FOR FAIL', said, JSON.stringify(got)) }
+}
+// Together with a named list: "add a book for Mia to the Christmas list".
+{
+  const said = 'add a book for Mia to the christmas list'
+  const item = splitForWhom(splitItems(stripRequest(said))[0], known)
+  const list = matchListName(requestedList(said) ?? '', lists)?.name
+  if (item.name !== 'a book' || item.forWhom !== 'Mia' || list !== 'Christmas') { forFail++; console.log('FOR+LIST FAIL', JSON.stringify(item), list) }
+}
+console.log(`${forCases.length + 1 - forFail}/${forCases.length + 1} for-whom cases pass`)
+if (forFail > 0) process.exitCode = 1

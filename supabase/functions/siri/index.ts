@@ -23,7 +23,7 @@
  */
 
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2'
-import { classify, matchListName, requestedList, splitItems, stripRequest, tokenize } from '../_shared/catalog.ts'
+import { classify, matchListName, requestedList, splitForWhom, splitItems, stripRequest, tokenize } from '../_shared/catalog.ts'
 
 /* ── Types ────────────────────────────────────────────────────────────────── */
 
@@ -188,12 +188,11 @@ async function handleAdd(
 ): Promise<Response> {
   // People talk to Siri in sentences: "can you add milk and eggs to the list".
   const request = stripRequest(text ?? '')
-  const drafts = splitItems(request)
+  const parsed = splitItems(request)
     .map(parseItem)
     .filter((item) => item.name.length > 0)
-    .map((item) => ({ ...item, name: item.name.slice(0, 200) }))
 
-  if (drafts.length === 0) {
+  if (parsed.length === 0) {
     return speak('I didn’t catch that. Try again with what you need.', {}, false)
   }
 
@@ -201,18 +200,33 @@ async function handleAdd(
   // also put on that list. A list is never created by voice.
   const spokenList = requestedList(text ?? '')
 
-  const [{ data: existingRows, error: existingError }, { data: ruleRows }, { data: listRows }] = await Promise.all([
-    db.from('items').select('id, name, quantity, category, checked').eq('list_id', token.list_id),
+  const [{ data: existingRows, error: existingError }, { data: ruleRows }, { data: listRows }, { data: memberRows }] = await Promise.all([
+    db.from('items').select('id, name, quantity, category, checked, for_whom').eq('list_id', token.list_id),
     db.from('category_rules').select('keyword, category').eq('household_id', householdId),
     spokenList
       ? db.from('sublists').select('id, name').eq('list_id', token.list_id)
       : Promise.resolve({ data: [] as Array<{ id: string; name: string }> }),
+    db.from('household_members').select('user_id').eq('household_id', householdId),
   ])
   const target = spokenList ? matchListName(spokenList, (listRows ?? []) as Array<{ id: string; name: string }>) : null
   if (existingError) {
     console.error('siri/add could not read the list', existingError)
     return speak('I couldn’t reach your list just now. Try again in a moment.', {}, false)
   }
+
+  // "a book for Mia": who it's for, when Mia is someone this household knows.
+  const memberIds = ((memberRows ?? []) as Array<{ user_id: string }>).map((m) => m.user_id)
+  const { data: profileRows } = memberIds.length > 0
+    ? await db.from('profiles').select('display_name').in('id', memberIds)
+    : { data: [] }
+  const knownNames = [
+    ...((profileRows ?? []) as Array<{ display_name: string | null }>).map((p) => p.display_name ?? ''),
+    ...((existingRows ?? []) as Array<{ for_whom: string | null }>).map((r) => r.for_whom ?? ''),
+  ].filter((n) => n.trim().length > 0)
+  const drafts = parsed.map((item) => {
+    const split = splitForWhom(item.name, knownNames)
+    return { ...item, name: split.name.slice(0, 200), forWhom: split.forWhom }
+  })
 
   const existing = new Map<string, ItemRow>()
   for (const row of (existingRows ?? []) as ItemRow[]) existing.set(itemKey(row.name), row)
@@ -242,6 +256,7 @@ async function handleAdd(
         list_id: token.list_id,
         name: draft.name,
         quantity: draft.quantity,
+        for_whom: draft.forWhom,
         category: categoriseWithRules(draft.name, rules),
         source: 'siri',
         // No JWT on this request, so the trigger leaves added_by alone and
@@ -267,7 +282,10 @@ async function handleAdd(
     }
   }
 
-  const added = [...toInsert.map(spokenItem), ...toRestore.map((item) => item.name)]
+  const added = [
+    ...toInsert.map((d) => (d.forWhom ? `${spokenItem(d)} for ${d.forWhom}` : spokenItem(d))),
+    ...toRestore.map((item) => item.name),
+  ]
 
   if (target) {
     // Things already on the main list still go on the named list.

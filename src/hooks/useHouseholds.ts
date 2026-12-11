@@ -229,7 +229,11 @@ export function useSetHouseholdCurrency(householdId: string) {
       if (!data) throw new Error('Only an admin can change the currency.')
       return data
     },
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      // Update in place so the picker and prices don't flick back while the refetch lands.
+      queryClient.setQueryData<HouseholdSummary[]>(qk.households(), (old) =>
+        old?.map((h) => (h.id === householdId ? { ...h, currency: saved.currency } : h)),
+      )
       void queryClient.invalidateQueries({ queryKey: qk.households() })
     },
   })
