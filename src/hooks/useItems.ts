@@ -62,7 +62,7 @@ function notifyHouseholdAdd(listId: string, itemName: string): void {
 }
 
 const ITEM_COLUMNS =
-  'id, list_id, name, quantity, category, note, checked, added_by, checked_by, checked_at, source, sort_order, created_at, updated_at'
+  'id, list_id, name, quantity, category, note, price, for_whom, store, link, checked, added_by, checked_by, checked_at, source, sort_order, created_at, updated_at'
 
 export function sortItems(items: readonly Item[]): Item[] {
   return [...items].sort((a, b) => {
@@ -128,6 +128,10 @@ function optimisticItem(
     quantity: draft.quantity ?? null,
     category: draft.category ?? null,
     note: draft.note ?? null,
+    price: null,
+    for_whom: null,
+    store: null,
+    link: null,
     checked: false,
     added_by: userId,
     checked_by: null,
@@ -346,6 +350,21 @@ export type ItemEdits = {
   quantity: string | null
   category: string | null
   note: string | null
+  /** Left out = unchanged (older callers, Siri-style quick edits). */
+  price?: number | null
+  for_whom?: string | null
+  store?: string | null
+  link?: string | null
+}
+
+/** Only the detail fields that were actually given. */
+function detailPatch(edits: ItemEdits): Partial<Pick<Item, 'price' | 'for_whom' | 'store' | 'link'>> {
+  const out: Partial<Pick<Item, 'price' | 'for_whom' | 'store' | 'link'>> = {}
+  if (edits.price !== undefined) out.price = edits.price
+  if (edits.for_whom !== undefined) out.for_whom = edits.for_whom
+  if (edits.store !== undefined) out.store = edits.store
+  if (edits.link !== undefined) out.link = edits.link
+  return out
 }
 
 export function useUpdateItem(listId: string) {
@@ -359,6 +378,7 @@ export function useUpdateItem(listId: string) {
         quantity: edits.quantity,
         category: edits.category,
         note: edits.note,
+        ...detailPatch(edits),
       }
       const locally = (): Item => ({
         ...item,

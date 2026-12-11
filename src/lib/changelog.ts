@@ -27,6 +27,19 @@ export const highlightImportance = (h: Highlight): Importance => (typeof h === '
 
 export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: '1.9.0',
+    date: 'December 2026',
+    title: 'Prices, budgets and who it’s for',
+    summary: 'Add a price, a store, a link or who something is for, and give a list a budget.',
+    highlights: [
+      { text: 'Budgets: give a list a budget and Larder adds up the prices as you go: "$340 of $500".', importance: 3 },
+      { text: 'Items can have a price, who they’re for, which store and a link. Tap an item, then "Add price, who it’s for, store or link".', importance: 3 },
+      { text: 'Filter by store ("Kmart") or by person ("For Mia") from the chips above the list.', importance: 2 },
+      { text: 'Pick your household’s currency in household settings. Everyone sees the same.', importance: 1 },
+      { text: 'Fixed: editing an item could lose what you’d typed if someone else changed the list at the same time.', importance: 1 },
+    ],
+  },
+  {
     version: '1.8.0',
     date: 'December 2026',
     title: 'Lists for everything',

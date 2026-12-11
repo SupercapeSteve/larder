@@ -11,6 +11,7 @@ import {
 } from '@/lib/sublists'
 import type { Item, Sublist } from '@/types/database'
 import { LIST_TEMPLATES, templateFor, type ListTemplate } from '@/lib/listTemplates'
+import { moneyInput, parseMoney } from '@/lib/money'
 
 /** Template icons first (gifts, school, travel…), then the food ones. */
 const ICONS: readonly string[] = [
@@ -27,6 +28,7 @@ export type SublistFormSubmit = {
   selectedItemIds: Set<string>
   /** Which template a new list was made from. */
   template: string | null
+  budget: number | null
 }
 
 type SublistSheetProps = {
@@ -35,6 +37,8 @@ type SublistSheetProps = {
   sublist: Sublist | null
   /** The starting point chosen for a new list (name, icon, suggestions). */
   template?: ListTemplate | null
+  /** Household currency (ISO code) for the budget field. */
+  currency?: string
   allItems: readonly Item[]
   /** Item IDs currently linked to `sublist` (empty when creating). */
   linkedItemIds: ReadonlySet<string>
@@ -53,6 +57,7 @@ export function SublistSheet({
   open,
   sublist,
   template = null,
+  currency = 'USD',
   allItems,
   linkedItemIds,
   onSave,
@@ -68,6 +73,8 @@ export function SublistSheet({
   const [nameError, setNameError] = useState<string | null>(null)
   const [confirmDeleteMode, setConfirmDeleteMode] = useState(false)
   const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [budget, setBudget] = useState('')
+  const [budgetError, setBudgetError] = useState<string | null>(null)
 
   const nameRef = useRef<HTMLInputElement>(null)
 
@@ -94,6 +101,8 @@ export function SublistSheet({
       setSelectedIds(new Set(linkedItemIds))
     }
     setPicked(new Set())
+    setBudget(moneyInput(sublist?.budget))
+    setBudgetError(null)
     setIngredientsText('')
     setItemFilter('')
     setNameError(null)
@@ -153,7 +162,13 @@ export function SublistSheet({
       nameRef.current?.focus()
       return
     }
+    const parsedBudget = parseMoney(budget)
+    if (parsedBudget === undefined) {
+      setBudgetError('Type an amount like 500.')
+      return
+    }
     onSave({
+      budget: parsedBudget,
       name: trimmed.slice(0, 80),
       emoji: activeEmoji,
       note: note.trim().length > 0 ? note.trim().slice(0, 200) : null,
@@ -228,6 +243,23 @@ export function SublistSheet({
               error={nameError}
               required
             />
+
+            {!isRecipe ? (
+              <TextField
+                label={`Budget in ${currency} (optional)`}
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="500"
+                value={budget}
+                maxLength={16}
+                error={budgetError}
+                hint="Larder adds up the prices on this list against it."
+                onChange={(e) => {
+                  setBudget(e.target.value)
+                  if (budgetError) setBudgetError(null)
+                }}
+              />
+            ) : null}
 
             <TextField
               label="Note (optional)"

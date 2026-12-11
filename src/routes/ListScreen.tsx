@@ -24,6 +24,7 @@ import { TemplatePicker } from '@/components/TemplatePicker'
 import { ProgressRing } from '@/components/ProgressRing'
 import { lastListOf, listFromSearch, rememberList } from '@/lib/lastList'
 import { templateFor, type ListTemplate } from '@/lib/listTemplates'
+import { currencyOf, formatMoney } from '@/lib/money'
 import { itemMatcher } from '@/lib/search'
 import { useAuth, useProfile } from '@/hooks/useAuth'
 import { useForgetStaple, usePurchaseHistory } from '@/hooks/usePurchaseHistory'
@@ -77,9 +78,13 @@ import { LAST_HOUSEHOLD_KEY, writeLocal } from '@/lib/storage'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Item, Sublist } from '@/types/database'
 
-type QuickView = 'all' | 'groceries' | 'shopping' | 'mine' | 'siri' | 'today'
+type FixedView = 'all' | 'groceries' | 'shopping' | 'mine' | 'siri' | 'today'
+/** Fixed views, plus one per store ("store:kmart") and per person ("for:mia"). */
+type QuickView = FixedView | `store:${string}` | `for:${string}`
 
-const QUICK_VIEWS: ReadonlyArray<{ id: QuickView; label: string }> = [
+const detailKey = (value: string | null | undefined) => (value ?? '').trim().toLowerCase()
+
+const QUICK_VIEWS: ReadonlyArray<{ id: FixedView; label: string }> = [
   { id: 'all', label: 'Everything' },
   { id: 'groceries', label: '🥬 Groceries' },
   { id: 'shopping', label: '🛍️ Other shopping' },
@@ -255,13 +260,59 @@ export default function ListScreen() {
       mine: myId ? scopedItems.filter((i) => i.added_by === myId).length : 0,
       siri: scopedItems.filter((i) => i.source === 'siri').length,
       today: scopedItems.filter((i) => Date.parse(i.created_at) >= dayAgo).length,
-    } satisfies Record<QuickView, number>
+    } satisfies Record<FixedView, number>
   }, [scopedItems, user?.id])
+
+  // A chip per store and per person, once anything on the list has one.
+  const detailViews = useMemo(() => {
+    const tally = (field: 'store' | 'for_whom', prefix: 'store' | 'for') => {
+      const byKey = new Map<string, { id: QuickView; label: string; count: number }>()
+      for (const i of scopedItems) {
+        const key = detailKey(i[field])
+        if (!key) continue
+        const entry = byKey.get(key)
+        if (entry) entry.count++
+        else byKey.set(key, { id: `${prefix}:${key}` as QuickView, label: (i[field] ?? '').trim(), count: 1 })
+      }
+      return [...byKey.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+    }
+    return { stores: tally('store', 'store'), people: tally('for_whom', 'for') }
+  }, [scopedItems])
+
+  const currency = currencyOf(household)
+  // What the priced things on this list add up to, and how much is in the basket.
+  const spend = useMemo(() => {
+    let total = 0
+    let inBasket = 0
+    let priced = 0
+    for (const i of scopedItems) {
+      if (i.price == null) continue
+      priced++
+      total += i.price
+      if (i.checked) inBasket += i.price
+    }
+    return { total, inBasket, priced }
+  }, [scopedItems])
+
+  // Offered in the item sheet: housemates and people/stores already used.
+  const peopleSuggestions = useMemo(() => {
+    const names = (membersQuery.data ?? []).filter((m) => !m.isYou && m.displayName !== 'Someone').map((m) => m.displayName)
+    for (const i of allItems) if (i.for_whom?.trim()) names.push(i.for_whom.trim())
+    return [...new Set(names)]
+  }, [membersQuery.data, allItems])
+  const storeSuggestions = useMemo(
+    () => [...new Set(allItems.map((i) => i.store?.trim() ?? '').filter(Boolean))].sort(),
+    [allItems],
+  )
 
   const items = useMemo(() => {
     const dayAgo = Date.now() - 24 * 60 * 60 * 1000
     const inView = scopedItems.filter((i) =>
-      view === 'groceries'
+      view.startsWith('store:')
+        ? detailKey(i.store) === view.slice(6)
+        : view.startsWith('for:')
+          ? detailKey(i.for_whom) === view.slice(4)
+          : view === 'groceries'
         ? isGrocery(toCategory(i.category))
         : view === 'shopping'
           ? !isGrocery(toCategory(i.category))
@@ -279,7 +330,7 @@ export default function ListScreen() {
       (i) =>
         match({
           name: i.name,
-          note: i.note,
+          note: [i.note, i.store, i.for_whom].filter(Boolean).join(' ') || null,
           category: i.category,
           quantity: i.quantity,
           source: i.source,
@@ -547,7 +598,7 @@ export default function ListScreen() {
       updateSublist.mutate(
         {
           sublist: editingSub,
-          edits: { name: payload.name, emoji: payload.emoji, note: payload.note },
+          edits: { name: payload.name, emoji: payload.emoji, note: payload.note, budget: payload.budget },
         },
         { onError: onErr },
       )
@@ -575,6 +626,7 @@ export default function ListScreen() {
       emoji: payload.emoji,
       note: payload.note,
       template: payload.template,
+      budget: payload.budget,
     })
     if (!draft) return
 
@@ -881,6 +933,26 @@ export default function ListScreen() {
                 </button>
               )
             })}
+            {[...detailViews.people.map((v) => ({ ...v, icon: '🎁' })), ...detailViews.stores.map((v) => ({ ...v, icon: '🏪' }))].map((v) => {
+              const selected = view === v.id
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setView(selected ? 'all' : v.id)}
+                  className={`inline-flex min-h-[32px] max-w-[12rem] shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors ${
+                    selected
+                      ? 'bg-larder-200 text-larder-900 dark:bg-larder-700 dark:text-larder-50'
+                      : 'text-larder-600 hover:bg-larder-100 dark:text-larder-400 dark:hover:bg-larder-800'
+                  }`}
+                >
+                  <span aria-hidden>{v.icon}</span>
+                  <span className="truncate">{v.icon === '🎁' ? `For ${v.label}` : v.label}</span>
+                  <span className="text-[11px] opacity-70">{v.count}</span>
+                </button>
+              )
+            })}
             {filtering ? (
               <span className="ml-auto shrink-0 pl-2 text-[11px] text-larder-500" aria-live="polite">
                 Showing {items.length} of {scopedItems.length}
@@ -891,7 +963,11 @@ export default function ListScreen() {
 
         {/* ── Progress banner (main list) ────────────────────────────────── */}
         {!activeSublist && !filtering && scopedItems.length > 0 ? (
-          <ProgressHero total={scopedItems.length} done={checkedInScope.length} />
+          <ProgressHero
+            total={scopedItems.length}
+            done={checkedInScope.length}
+            spend={spend.priced > 0 ? `About ${formatMoney(spend.total, currency, true)} all up` : undefined}
+          />
         ) : null}
         {sublists.length > 0 ? (
           <Tip id="tiles">
@@ -931,6 +1007,14 @@ export default function ListScreen() {
                     : `${outstanding} of ${scopedItems.length} still needed`}
                 {activeSublist.note ? ` · ${activeSublist.note}` : ''}
               </p>
+              {activeSublist.budget != null || spend.priced > 0 ? (
+                <BudgetLine
+                  total={spend.total}
+                  inBasket={spend.inBasket}
+                  budget={activeSublist.budget ?? null}
+                  currency={currency}
+                />
+              ) : null}
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center gap-1">
@@ -1173,6 +1257,7 @@ export default function ListScreen() {
                           {categoryItems.map((item) => (
                             <ItemRow
                               key={item.id}
+                              currency={currency}
                               item={item}
                               sublists={badgesFor(item.id)}
                               memberFor={memberFor}
@@ -1199,6 +1284,7 @@ export default function ListScreen() {
                 {flat.map((item) => (
                   <ItemRow
                     key={item.id}
+                    currency={currency}
                     item={item}
                     sublists={badgesFor(item.id)}
                     memberFor={memberFor}
@@ -1247,6 +1333,7 @@ export default function ListScreen() {
                     {checkedItems.map((item) => (
                       <ItemRow
                         key={item.id}
+                        currency={currency}
                         item={item}
                         sublists={badgesFor(item.id)}
                         memberFor={memberFor}
@@ -1288,6 +1375,9 @@ export default function ListScreen() {
 
       <ItemEditSheet
         item={editing}
+        currency={currency}
+        people={peopleSuggestions}
+        stores={storeSuggestions}
         sublists={sublists}
         itemSublistIds={
           editing
@@ -1308,6 +1398,7 @@ export default function ListScreen() {
         open={sublistModal.open}
         sublist={sublistModal.open ? sublistModal.sublist : null}
         template={sublistModal.open ? (sublistModal.template ?? null) : null}
+        currency={currency}
         allItems={allItems}
         linkedItemIds={
           sublistModal.open
@@ -1548,7 +1639,7 @@ function ListSkeleton() {
  * The list's banner, in the Siri guide's style: how much is left to get, with
  * a ring that fills as things go in the basket.
  */
-export function ProgressHero({ total, done }: { total: number; done: number }) {
+export function ProgressHero({ total, done, spend }: { total: number; done: number; spend?: string }) {
   const left = total - done
   return (
     <section className="hero flex items-center gap-4 p-4 min-[380px]:p-5" aria-live="polite">
@@ -1560,9 +1651,52 @@ export function ProgressHero({ total, done }: { total: number; done: number }) {
         </h2>
         <p className="text-sm text-white/80">
           {done === 0 ? 'Nothing in the basket yet' : `${done} of ${total} in the basket`}
+          {spend ? ` · ${spend}` : ''}
         </p>
       </div>
     </section>
   )
 }
 
+
+/** "$120 of $500 budget" with a bar, or "$120 so far" when there's no budget. */
+function BudgetLine({
+  total,
+  inBasket,
+  budget,
+  currency,
+}: {
+  total: number
+  inBasket: number
+  budget: number | null
+  currency: string
+}) {
+  const money = (n: number) => formatMoney(n, currency, true)
+  if (budget == null) {
+    return (
+      <p className="mt-1 text-xs font-medium text-white/85">
+        {money(total)} all up{inBasket > 0 ? ` · ${money(inBasket)} in the basket` : ''}
+      </p>
+    )
+  }
+  const over = total > budget
+  const fraction = budget > 0 ? Math.min(1, total / budget) : 1
+  return (
+    <div className="mt-2 max-w-xs">
+      <div className="flex items-baseline justify-between gap-2 text-xs font-medium text-white/90">
+        <span>
+          {money(total)} of {money(budget)}
+        </span>
+        <span className={over ? 'font-semibold text-amber-200' : 'text-white/75'}>
+          {over ? `${money(total - budget)} over` : `${money(budget - total)} left`}
+        </span>
+      </div>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/20" aria-hidden>
+        <div
+          className={`h-full rounded-full ${over ? 'bg-amber-300' : 'bg-white'}`}
+          style={{ width: `${fraction * 100}%`, transition: 'width 500ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+        />
+      </div>
+    </div>
+  )
+}

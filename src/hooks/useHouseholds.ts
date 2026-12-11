@@ -212,6 +212,29 @@ export function useRenameHousehold(householdId: string) {
   })
 }
 
+/** The household's currency for prices and budgets. Admins only (RLS). */
+export function useSetHouseholdCurrency(householdId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (currency: string): Promise<Household> => {
+      if (!/^[A-Z]{3}$/.test(currency)) throw new Error('Pick a currency from the list.')
+      const { data, error } = await supabase
+        .from('households')
+        .update({ currency })
+        .eq('id', householdId)
+        .select('*')
+        .maybeSingle()
+      if (error) throw new Error(rpcErrorMessage(error))
+      if (!data) throw new Error('Only an admin can change the currency.')
+      return data
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: qk.households() })
+    },
+  })
+}
+
 /** Rotate the invite code. Owner-only, enforced inside the definer RPC. */
 export function useRegenerateJoinCode(householdId: string) {
   const queryClient = useQueryClient()

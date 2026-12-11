@@ -20,6 +20,7 @@ import { ErrorBanner, FullPageSpinner, Spinner, TextField } from '@/components/u
 import { ErrorState } from '@/components/ErrorState'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { SettingsSection, NavGroup, NavRow, ScreenHero } from '@/components/settings'
+import { CURRENCIES, currencyOf } from '@/lib/money'
 import { useToast } from '@/components/Toast'
 import {
   useHouseholds,
@@ -28,6 +29,7 @@ import {
   useRegenerateJoinCode,
   useRemoveMember,
   useRenameHousehold,
+  useSetHouseholdCurrency,
   useSetMemberRole,
   type MemberWithProfile,
 } from '@/hooks/useHouseholds'
@@ -148,6 +150,12 @@ export default function HouseholdDetail() {
           <NameSection
             householdId={household.id}
             name={household.name}
+            canEdit={can(myRole, 'renameHousehold')}
+          />
+
+          <CurrencySection
+            householdId={household.id}
+            currency={household.currency ?? null}
             canEdit={can(myRole, 'renameHousehold')}
           />
 
@@ -449,3 +457,58 @@ function NameSection({
   )
 }
 
+
+function CurrencySection({
+  householdId,
+  currency,
+  canEdit,
+}: {
+  householdId: string
+  currency: string | null
+  canEdit: boolean
+}) {
+  const setCurrency = useSetHouseholdCurrency(householdId)
+  const { showToast } = useToast()
+  const shown = currencyOf({ currency })
+  const known = CURRENCIES.some((c) => c.code === shown)
+
+  return (
+    <SettingsSection
+      title="Currency"
+      description={
+        currency
+          ? 'Used for prices and list budgets, for everyone in the household.'
+          : 'Guessed from this device. Pick one so everyone sees the same.'
+      }
+    >
+      <div className="flex items-center gap-3 px-4 py-3">
+        <label htmlFor="household-currency" className="min-w-0 flex-1 text-sm font-medium text-larder-950 dark:text-larder-50">
+          Prices in
+        </label>
+        {canEdit ? (
+          <select
+            id="household-currency"
+            value={shown}
+            disabled={setCurrency.isPending}
+            onChange={(e) =>
+              setCurrency.mutate(e.target.value, {
+                onSuccess: () => showToast({ message: `Prices now show in ${e.target.value}.` }),
+                onError: (err) => showToast({ message: (err as Error).message, tone: 'error' }),
+              })
+            }
+            className="field w-auto max-w-[14rem] py-2 text-sm"
+          >
+            {known ? null : <option value={shown}>{shown}</option>}
+            {CURRENCIES.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.code} · {c.name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="shrink-0 text-sm font-medium text-larder-700 dark:text-larder-300">{shown}</span>
+        )}
+      </div>
+    </SettingsSection>
+  )
+}

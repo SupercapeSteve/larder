@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { Check, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react'
+import { Check, ExternalLink, Gift, MoreHorizontal, RotateCcw, Store, Trash2 } from 'lucide-react'
+import { formatMoney, linkHost } from '@/lib/money'
 import { useHaptic, usePreferences } from '@/hooks/usePreferences'
 import { Avatar } from '@/components/Avatar'
 import { DEFAULT_SUBLIST_EMOJI } from '@/lib/sublists'
@@ -37,6 +38,8 @@ type ItemRowProps = {
   onEdit: (item: Item) => void
   onDelete: (item: Item) => void
   onSelectSublist?: (sublistId: string) => void
+  /** Household currency (ISO code) for the price. */
+  currency?: string
 }
 
 /** Rubber-band resistance past the trigger point, so the row never runs away. */
@@ -58,6 +61,7 @@ export function ItemRow({
   onEdit,
   onDelete,
   onSelectSublist,
+  currency,
 }: ItemRowProps) {
   const { preferences } = usePreferences()
   const haptic = useHaptic()
@@ -398,7 +402,43 @@ export function ItemRow({
                 {item.quantity}
               </span>
             ) : null}
+            {item.price != null ? (
+              <span className="shrink-0 text-xs font-semibold tabular-nums text-larder-700 dark:text-larder-300">
+                {formatMoney(item.price, currency ?? 'USD')}
+              </span>
+            ) : null}
           </span>
+
+          {item.for_whom || item.store || item.link ? (
+            <span className="mt-1 flex min-w-0 flex-wrap items-center gap-1">
+              {item.for_whom ? (
+                <span className="row-chip">
+                  <Gift className="h-3 w-3 shrink-0" aria-hidden />
+                  <span className="truncate">For {item.for_whom}</span>
+                </span>
+              ) : null}
+              {item.store ? (
+                <span className="row-chip">
+                  <Store className="h-3 w-3 shrink-0" aria-hidden />
+                  <span className="truncate">{item.store}</span>
+                </span>
+              ) : null}
+              {item.link ? (
+                <a
+                  href={item.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(event) => event.stopPropagation()}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  className="row-chip text-larder-700 underline-offset-2 hover:underline dark:text-larder-200"
+                  title={item.link}
+                >
+                  <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
+                  <span className="truncate">{linkHost(item.link)}</span>
+                </a>
+              ) : null}
+            </span>
+          ) : null}
 
           {hasMeta ? (
             <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-larder-500 dark:text-larder-400">

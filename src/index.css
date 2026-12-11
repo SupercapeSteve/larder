@@ -473,3 +473,11 @@ html[data-nav='fade']::view-transition-new(root) { animation: 200ms ease-out bot
   .list-tile, .list-tile-add { transition: none; }
   .list-tile:active, .list-tile-add:active { transform: none; }
 }
+
+/* Small detail chips on a row: who it's for, store, link (v1.9.0). */
+.row-chip {
+  display: inline-flex; min-width: 0; max-width: 11rem; align-items: center; gap: 0.25rem;
+  border-radius: 9999px; background: rgb(var(--c-100)); padding: 0.125rem 0.5rem;
+  font-size: 11px; font-weight: 500; line-height: 1.35; color: rgb(var(--c-700));
+}
+.dark .row-chip { background: rgb(var(--c-800)); color: rgb(var(--c-300)); }

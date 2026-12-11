@@ -51,6 +51,7 @@ export type Database = {
           join_code: string
           created_by: string
           created_at: string
+          currency: string | null
         }
         Insert: {
           id?: string
@@ -58,6 +59,7 @@ export type Database = {
           join_code: string
           created_by: string
           created_at?: string
+          currency?: string | null
         }
         Update: {
           id?: string
@@ -65,6 +67,7 @@ export type Database = {
           join_code?: string
           created_by?: string
           created_at?: string
+          currency?: string | null
         }
         Relationships: []
       }
@@ -137,6 +140,10 @@ export type Database = {
           quantity: string | null
           category: string | null
           note: string | null
+          price: number | null
+          for_whom: string | null
+          store: string | null
+          link: string | null
           checked: boolean
           added_by: string | null
           checked_by: string | null
@@ -153,6 +160,10 @@ export type Database = {
           quantity?: string | null
           category?: string | null
           note?: string | null
+          price?: number | null
+          for_whom?: string | null
+          store?: string | null
+          link?: string | null
           checked?: boolean
           added_by?: string | null
           checked_by?: string | null
@@ -169,6 +180,10 @@ export type Database = {
           quantity?: string | null
           category?: string | null
           note?: string | null
+          price?: number | null
+          for_whom?: string | null
+          store?: string | null
+          link?: string | null
           checked?: boolean
           added_by?: string | null
           checked_by?: string | null
@@ -196,6 +211,7 @@ export type Database = {
           emoji: string | null
           note: string | null
           template: string | null
+          budget: number | null
           sort_order: number
           created_by: string | null
           created_at: string
@@ -208,6 +224,7 @@ export type Database = {
           emoji?: string | null
           note?: string | null
           template?: string | null
+          budget?: number | null
           sort_order?: number
           created_by?: string | null
           created_at?: string
@@ -220,6 +237,7 @@ export type Database = {
           emoji?: string | null
           note?: string | null
           template?: string | null
+          budget?: number | null
           sort_order?: number
           created_by?: string | null
           created_at?: string

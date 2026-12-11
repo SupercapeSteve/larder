@@ -11,6 +11,7 @@ import { EmptyState, ProgressHero } from '@/routes/ListScreen'
 import { Tip } from '@/components/Tip'
 import { ConnectionIndicator } from '@/components/ConnectionIndicator'
 import { ItemRow } from '@/components/ItemRow'
+import { ItemEditSheet } from '@/components/ItemEditSheet'
 import { animateList } from '@/lib/listMotion'
 import type { Item, Sublist } from '@/types/database'
 import { AddTile, Tile, TileGrid, progressLabel } from '@/components/ListTiles'
@@ -44,10 +45,11 @@ export default function DevMotion() {
   const [template, setTemplate] = useState<ListTemplate | null>(null)
   const [skeleton, setSkeleton] = useState(false)
   const close = () => setSheet(null)
-  const [items, setItems] = useState(() => ['Apples', 'Bananas', 'Carrots', 'Dates', 'Eggplant'].map(fake))
+  const [items, setItems] = useState(() => ['Apples', 'Bananas', 'Carrots', 'Dates', 'Eggplant'].map(fake).map((it, i) => i === 1 ? { ...it, price: 12.5, store: 'Kmart', for_whom: 'Mia', link: 'https://www.kmart.com.au/product/kettle-123' } : i === 3 ? { ...it, price: 1299, store: 'JB Hi-Fi' } : it))
+  const [editingItem, setEditingItem] = useState<Item | null>(null)
   const toggle = (item: Item) => setItems((all) => all.map((i) => (i.id === item.id ? { ...i, checked: !i.checked } : i)))
   const row = (item: Item) => (
-    <ItemRow key={item.id} item={item} memberFor={() => null} canCheck canEdit onToggle={toggle} onEdit={() => {}}
+    <ItemRow key={item.id} item={item} currency="AUD" memberFor={() => null} canCheck canEdit onToggle={toggle} onEdit={(it) => setEditingItem(it)}
       onDelete={(it) => setItems((all) => all.filter((i) => i.id !== it.id))} />
   )
   if (skeleton) return <FullPageSpinner />
@@ -90,6 +92,8 @@ export default function DevMotion() {
       <TemplatePicker open={sheet === 'templates'} onClose={close} onPick={(t) => setTemplate(t)} />
       <SublistSheet open={template !== null} sublist={null as Sublist | null} template={template} allItems={items}
         linkedItemIds={new Set()} onSave={() => {}} onClose={() => setTemplate(null)} />
+      <ItemEditSheet item={editingItem} currency="AUD" people={["Mia", "Dad"]} stores={["Kmart", "JB Hi-Fi"]}
+        onSave={(it, edits) => setItems((all) => all.map((i) => (i.id === it.id ? { ...i, ...edits } : i)))} onDelete={() => {}} onClose={() => setEditingItem(null)} />
       <RoleSheet open={sheet === 'role'} personName="Sam" current="member" actorRole="owner" onSelect={close} onClose={close} />
       <StaplesSheet
         open={sheet === 'staples'}

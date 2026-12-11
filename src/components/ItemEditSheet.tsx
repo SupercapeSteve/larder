@@ -1,15 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Plus, Trash2, X } from 'lucide-react'
+import { Check, ExternalLink, Plus, Tag, Trash2, X } from 'lucide-react'
 import { TextField } from '@/components/ui'
 import { useScrollLock } from '@/hooks/useScrollLock'
 import { SheetGrabber, useSheet } from '@/components/sheet'
 import { CATEGORY_EMOJI, GROCERY_CATEGORIES, SHOPPING_CATEGORIES, toCategory } from '@/lib/categories'
+import { currencySymbol, linkHost, moneyInput, normaliseLink, parseMoney } from '@/lib/money'
 import { DEFAULT_SUBLIST_EMOJI } from '@/lib/sublists'
 import type { Item, Sublist } from '@/types/database'
 import type { ItemEdits } from '@/hooks/useItems'
 
 type ItemEditSheetProps = {
   item: Item | null
+  /** Household currency (ISO code) for the price field. */
+  currency?: string
+  /** Names offered for "For" (household members, people already used). */
+  people?: readonly string[]
+  /** Stores already used in this household. */
+  stores?: readonly string[]
   sublists?: readonly Sublist[]
   itemSublistIds?: ReadonlySet<string>
   onSave: (item: Item, edits: ItemEdits, nextSublistIds?: ReadonlySet<string>) => void
@@ -20,6 +27,9 @@ type ItemEditSheetProps = {
 
 export function ItemEditSheet({
   item,
+  currency = 'USD',
+  people = [],
+  stores = [],
   sublists = [],
   itemSublistIds,
   onSave,
@@ -31,12 +41,30 @@ export function ItemEditSheet({
   const [quantity, setQuantity] = useState('')
   const [category, setCategory] = useState<string>('Other')
   const [note, setNote] = useState('')
+  const [price, setPrice] = useState('')
+  const [forWhom, setForWhom] = useState('')
+  const [store, setStore] = useState('')
+  const [link, setLink] = useState('')
+  const [priceError, setPriceError] = useState<string | null>(null)
+  const [linkError, setLinkError] = useState<string | null>(null)
+  const [showDetails, setShowDetails] = useState(false)
   const [selectedSublists, setSelectedSublists] = useState<Set<string>>(new Set())
   const [nameError, setNameError] = useState<string | null>(null)
   const nameRef = useRef<HTMLInputElement>(null)
 
+  // Reset only when a different item opens. The list re-renders all the time
+  // (realtime, refetches) and passes a fresh Set each time; resetting on that
+  // wiped whatever was being typed.
+  const itemKey = item?.id ?? null
   useEffect(() => {
     if (!item) return
+    setPrice(moneyInput(item.price))
+    setForWhom(item.for_whom ?? '')
+    setStore(item.store ?? '')
+    setLink(item.link ?? '')
+    setPriceError(null)
+    setLinkError(null)
+    setShowDetails(Boolean(item.price != null || item.for_whom || item.store || item.link))
     setName(item.name)
     setQuantity(item.quantity ?? '')
     setCategory(toCategory(item.category))
@@ -45,7 +73,8 @@ export function ItemEditSheet({
     setNameError(null)
     // Do not autofocus: on iOS that yanks the keyboard up over the sheet the
     // instant it opens, hiding the fields the user was aiming for.
-  }, [item, itemSublistIds])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemKey])
 
   useEffect(() => {
     if (!item) return
@@ -79,6 +108,19 @@ export function ItemEditSheet({
       nameRef.current?.focus()
       return
     }
+    const parsedPrice = parseMoney(price)
+    if (parsedPrice === undefined) {
+      setShowDetails(true)
+      setPriceError('Type a price like 12.50.')
+      return
+    }
+    const parsedLink = normaliseLink(link)
+    if (parsedLink === undefined) {
+      setShowDetails(true)
+      setLinkError('That doesn’t look like a web link.')
+      return
+    }
+    const clean = (v: string) => (v.trim().length > 0 ? v.trim().slice(0, 60) : null)
     onSave(
       item,
       {
@@ -86,6 +128,10 @@ export function ItemEditSheet({
         quantity: quantity.trim().length > 0 ? quantity.trim() : null,
         category,
         note: note.trim().length > 0 ? note.trim() : null,
+        price: parsedPrice,
+        for_whom: clean(forWhom),
+        store: clean(store),
+        link: parsedLink,
       },
       selectedSublists,
     )
@@ -186,6 +232,110 @@ export function ItemEditSheet({
             maxLength={200}
             onChange={(e) => setNote(e.target.value)}
           />
+
+          {/* ── Price, who it's for, where to buy it ─────────────────────── */}
+          {showDetails ? (
+            <div className="space-y-3 rounded-2xl border border-larder-200 p-3 dark:border-larder-800">
+              <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label htmlFor="edit-price" className="block text-sm font-medium text-larder-800 dark:text-larder-200">
+                    Price
+                  </label>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-larder-500" aria-hidden>
+                      {currencySymbol(currency)}
+                    </span>
+                    <input
+                      id="edit-price"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      placeholder="0.00"
+                      value={price}
+                      maxLength={16}
+                      onChange={(e) => {
+                        setPrice(e.target.value)
+                        if (priceError) setPriceError(null)
+                      }}
+                      aria-invalid={priceError ? true : undefined}
+                      aria-describedby={priceError ? 'edit-price-error' : 'edit-price-hint'}
+                      className={`field ${currencySymbol(currency).length > 1 ? 'pl-12' : 'pl-7'} ${priceError ? 'border-red-500 dark:border-red-500' : ''}`}
+                    />
+                  </div>
+                  {priceError ? (
+                    <p id="edit-price-error" role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">{priceError}</p>
+                  ) : (
+                    <p id="edit-price-hint" className="text-xs text-larder-600 dark:text-larder-400">For the whole line.</p>
+                  )}
+                </div>
+                <TextField
+                  label="For"
+                  placeholder="Mia, Dad, the office…"
+                  value={forWhom}
+                  maxLength={60}
+                  list="edit-people"
+                  autoComplete="off"
+                  onChange={(e) => setForWhom(e.target.value)}
+                />
+              </div>
+              <TextField
+                label="Store"
+                placeholder="Kmart, Bunnings, online…"
+                value={store}
+                maxLength={60}
+                list="edit-stores"
+                autoComplete="off"
+                onChange={(e) => setStore(e.target.value)}
+              />
+              <div className="space-y-1.5">
+                <TextField
+                  label="Link"
+                  type="url"
+                  inputMode="url"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="https://…"
+                  value={link}
+                  maxLength={500}
+                  error={linkError}
+                  onChange={(e) => {
+                    setLink(e.target.value)
+                    if (linkError) setLinkError(null)
+                  }}
+                />
+                {item.link && !linkError && link.trim() === item.link ? (
+                  <a
+                    href={item.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-larder-700 underline-offset-2 hover:underline dark:text-larder-300"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                    Open {linkHost(item.link)}
+                  </a>
+                ) : null}
+              </div>
+              <datalist id="edit-people">
+                {people.map((n) => (
+                  <option key={n} value={n} />
+                ))}
+              </datalist>
+              <datalist id="edit-stores">
+                {stores.map((n) => (
+                  <option key={n} value={n} />
+                ))}
+              </datalist>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowDetails(true)}
+              className="btn-secondary w-full gap-2 text-sm"
+            >
+              <Tag className="h-4 w-4" aria-hidden />
+              Add price, who it’s for, store or link
+            </button>
+          )}
 
           {/* ── Sub-list assignment ───────────────────────────────────────── */}
           {sublists.length > 0 || onNewSublist ? (

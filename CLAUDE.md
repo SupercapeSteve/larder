@@ -139,3 +139,11 @@ Approved plan: (1) departments + catalog, (2) real lists + tile grid + templates
 - **Which list opens:** `ListScreen` is keyed by household (`HouseholdList` in `App.tsx`). It seeds the active list once from `?list=<id|all>`, else `lastListOf(household)` (`lib/lastList.ts`), then keeps it in state (no router churn) and strips `?list`/`?new` from the URL. `?new=<template>` opens the create sheet; cancelling it goes back to the tiles. Preference `openOnLists` makes `HouseholdGate` and the switcher land on the tiles.
 - **Siri named lists:** `requestedList()` / `matchListName()` in `catalog.ts` (tested). The item always goes on the main list; if the name matches exactly one list it is linked there too (already-there items get linked, not refused). No match → main list, and Siri says so. Lists are never created by voice.
 - **RLS proof run:** copy `supabase/tests/rls.sql` to a `20261299000000_TEMP_rls.sql` migration, `db push --remote --yes`, delete it, then `migration repair --status reverted 20261299000000 --remote --yes`. A clean push means every assertion passed (each raises on failure).
+
+## Claude — 2026-12-11 (v1.9.0, release 3 of 5: "Prices, budgets and who it's for")
+
+- **Columns:** `items.price` (numeric, whole line), `for_whom`, `store`, `link` (http/https only, checked in SQL and by `normaliseLink`); `sublists.budget`; `households.currency` (ISO 4217, null = `guessCurrency()` from the device region). All nullable; old clients never send them.
+- **Households:** the browser may only UPDATE `name` and `currency` (column grant). `join_code` changes only through `regenerate_join_code`.
+- **Money:** `src/lib/money.ts` (`parseMoney` takes "12,50" / "$1,299.00"; `formatMoney` uses the device locale). `ItemEdits` detail fields are optional: left out = unchanged.
+- **Views:** store and person chips are dynamic quick views (`store:<key>`, `for:<key>`). Gift lists are filtered by person rather than regrouped.
+- **Sheets reset on identity, not on every render:** `ItemEditSheet` resets when `item.id` changes and `SublistSheet` on open/target change. Parents pass fresh Sets every render; resetting on those wiped typing during realtime updates.
