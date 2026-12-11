@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Check, ListChecks, Plus, Search, Trash2, UtensilsCrossed, X } from 'lucide-react'
+import { Check, ListChecks, Lock, Plus, Search, Trash2, UtensilsCrossed, Users, X } from 'lucide-react'
+import { ToggleRow } from '@/components/settings'
 import { TextField } from '@/components/ui'
 import { useScrollLock } from '@/hooks/useScrollLock'
 import { SheetGrabber, useSheet } from '@/components/sheet'
@@ -29,6 +30,8 @@ export type SublistFormSubmit = {
   /** Which template a new list was made from. */
   template: string | null
   budget: number | null
+  /** New list only: "Only me". */
+  private: boolean
 }
 
 type SublistSheetProps = {
@@ -44,6 +47,8 @@ type SublistSheetProps = {
   linkedItemIds: ReadonlySet<string>
   onSave: (payload: SublistFormSubmit) => void
   onDelete?: (sublist: Sublist, alsoDeleteItems: boolean) => void
+  /** Share an "Only me" list with the household (one way). */
+  onShare?: (sublist: Sublist) => void
   onClose: () => void
 }
 
@@ -62,8 +67,11 @@ export function SublistSheet({
   linkedItemIds,
   onSave,
   onDelete,
+  onShare,
   onClose,
 }: SublistSheetProps) {
+  const [onlyMe, setOnlyMe] = useState(false)
+  const [confirmShare, setConfirmShare] = useState(false)
   const [name, setName] = useState('')
   const [customEmoji, setCustomEmoji] = useState<string | null>(null)
   const [note, setNote] = useState('')
@@ -107,6 +115,8 @@ export function SublistSheet({
     setItemFilter('')
     setNameError(null)
     setConfirmDeleteMode(false)
+    setOnlyMe(Boolean(sublist?.private_to))
+    setConfirmShare(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey])
 
@@ -115,6 +125,9 @@ export function SublistSheet({
   const isRecipe = kind?.id === 'recipe'
   const things = isRecipe ? 'ingredients' : 'items'
   const suggestions = !sublist && template ? template.suggestions : []
+  // A shared list can't hold "Only me" items; a private list can hold both.
+  const isPrivate = sublist ? Boolean(sublist.private_to) : onlyMe
+  const fits = (item: Item) => isPrivate || !item.private_to
 
   useEffect(() => {
     if (!open) return
@@ -138,10 +151,12 @@ export function SublistSheet({
 
   const filteredExisting = useMemo(() => {
     const q = itemFilter.trim().toLowerCase()
-    const base = [...allItems].sort((a, b) => a.name.localeCompare(b.name))
+    const base = [...allItems]
+      .filter((i) => isPrivate || !i.private_to)
+      .sort((a, b) => a.name.localeCompare(b.name))
     if (q.length === 0) return base
     return base.filter((i) => i.name.toLowerCase().includes(q))
-  }, [allItems, itemFilter])
+  }, [allItems, itemFilter, isPrivate])
 
   if (!sheet.mounted) return null
 
@@ -173,8 +188,14 @@ export function SublistSheet({
       emoji: activeEmoji,
       note: note.trim().length > 0 ? note.trim().slice(0, 200) : null,
       rawIngredients: [...new Set([...picked, ...parsedPreview])],
-      selectedItemIds: selectedIds,
+      selectedItemIds: new Set(
+        [...selectedIds].filter((id) => {
+          const item = allItems.find((i) => i.id === id)
+          return !item || fits(item)
+        }),
+      ),
       template: sublist ? sublist.template : (template?.id ?? null),
+      private: !sublist && onlyMe,
     })
     sheet.close()
   }
@@ -269,6 +290,55 @@ export function SublistSheet({
               onChange={(e) => setNote(e.target.value)}
             />
           </div>
+
+          {/* ── Who can see it ────────────────────────────────────────────── */}
+          {!sublist ? (
+            <div className="-mx-1 rounded-2xl border border-larder-200 dark:border-larder-800">
+              <ToggleRow
+                label="Only me"
+                description="Only you will see this list and what you add to it. Good for presents."
+                checked={onlyMe}
+                onChange={setOnlyMe}
+              />
+            </div>
+          ) : sublist.private_to ? (
+            <div className="space-y-2 rounded-2xl border border-larder-200 p-3 dark:border-larder-800">
+              <p className="flex items-start gap-2 text-sm text-larder-800 dark:text-larder-200">
+                <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                <span>Only you can see this list and what’s on it.</span>
+              </p>
+              {onShare ? (
+                confirmShare ? (
+                  <div className="space-y-2">
+                    <p className="text-xs text-larder-700 dark:text-larder-300">
+                      Everyone in the household will see this list and everything on it. It can’t be made private again.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onShare(sublist)
+                          sheet.close()
+                        }}
+                        className="btn-primary gap-2 text-sm"
+                      >
+                        <Users className="h-4 w-4" aria-hidden />
+                        Share it
+                      </button>
+                      <button type="button" onClick={() => setConfirmShare(false)} className="btn-secondary text-sm">
+                        Keep it private
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => setConfirmShare(true)} className="btn-secondary gap-2 text-sm">
+                    <Users className="h-4 w-4" aria-hidden />
+                    Share with household
+                  </button>
+                )
+              ) : null}
+            </div>
+          ) : null}
 
           {/* ── Icon picker ───────────────────────────────────────────────── */}
           <fieldset className="min-w-0">

@@ -145,6 +145,7 @@ export type Database = {
           store: string | null
           link: string | null
           photo_path: string | null
+          private_to: string | null
           checked: boolean
           added_by: string | null
           checked_by: string | null
@@ -166,6 +167,7 @@ export type Database = {
           store?: string | null
           link?: string | null
           photo_path?: string | null
+          private_to?: string | null
           checked?: boolean
           added_by?: string | null
           checked_by?: string | null
@@ -187,6 +189,7 @@ export type Database = {
           store?: string | null
           link?: string | null
           photo_path?: string | null
+          private_to?: string | null
           checked?: boolean
           added_by?: string | null
           checked_by?: string | null
@@ -215,6 +218,7 @@ export type Database = {
           note: string | null
           template: string | null
           budget: number | null
+          private_to: string | null
           sort_order: number
           created_by: string | null
           created_at: string
@@ -228,6 +232,7 @@ export type Database = {
           note?: string | null
           template?: string | null
           budget?: number | null
+          private_to?: string | null
           sort_order?: number
           created_by?: string | null
           created_at?: string
@@ -241,6 +246,7 @@ export type Database = {
           note?: string | null
           template?: string | null
           budget?: number | null
+          private_to?: string | null
           sort_order?: number
           created_by?: string | null
           created_at?: string

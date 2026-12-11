@@ -13,10 +13,10 @@ import { useOutbox } from '@/hooks/useOutbox'
 import type { Item, Sublist, SublistItem } from '@/types/database'
 
 const SUBLIST_COLUMNS =
-  'id, list_id, name, emoji, note, template, budget, sort_order, created_by, created_at, updated_at'
+  'id, list_id, name, emoji, note, template, budget, private_to, sort_order, created_by, created_at, updated_at'
 const SUBLIST_LINK_COLUMNS = 'sublist_id, item_id, list_id, created_at'
 const ITEM_COLUMNS =
-  'id, list_id, name, quantity, category, note, price, for_whom, store, link, photo_path, checked, added_by, checked_by, checked_at, source, sort_order, created_at, updated_at'
+  'id, list_id, name, quantity, category, note, price, for_whom, store, link, photo_path, private_to, checked, added_by, checked_by, checked_at, source, sort_order, created_at, updated_at'
 
 export function linkKey(sublistId: string, itemId: string): string {
   return `link:${sublistId}:${itemId}`
@@ -134,6 +134,8 @@ export type NewSublistInput = {
   /** Which template the list was made from (see lib/listTemplates.ts). */
   template?: string | null
   budget?: number | null
+  /** "Only me": the list and what's added to it are seen only by its maker. */
+  private?: boolean
 }
 
 export type CreateSublistVariables = {
@@ -167,6 +169,8 @@ export function useCreateSublist(listId: string) {
       newItems = [],
     }: CreateSublistVariables): Promise<{ sublist: Sublist; items: Item[]; links: SublistItem[] }> => {
       const now = new Date().toISOString()
+      if (draft.private && !user) throw new Error('Your session expired. Sign in again.')
+      const owner = draft.private ? (user?.id ?? null) : null
       const localSublist: Sublist = {
         id: draft.id,
         list_id: listId,
@@ -175,6 +179,7 @@ export function useCreateSublist(listId: string) {
         note: draft.note ?? null,
         budget: draft.budget ?? null,
         template: draft.template ?? null,
+        private_to: owner,
         sort_order: draft.sort_order,
         created_by: user?.id ?? null,
         created_at: now,
@@ -189,6 +194,7 @@ export function useCreateSublist(listId: string) {
         note: draft.note ?? null,
         budget: draft.budget ?? null,
         template: draft.template ?? null,
+        ...(owner ? { private_to: owner } : {}),
         sort_order: draft.sort_order,
       }
 
@@ -201,6 +207,7 @@ export function useCreateSublist(listId: string) {
         note: d.note ?? null,
         source: 'app' as const,
         sort_order: d.sort_order,
+        ...(owner ? { private_to: owner } : {}),
       }))
 
       const localItems: Item[] = newItems.map((d) => ({
@@ -215,6 +222,7 @@ export function useCreateSublist(listId: string) {
         store: null,
         link: null,
         photo_path: null,
+        private_to: owner,
         checked: false,
         added_by: user?.id ?? null,
         checked_by: null,
@@ -332,6 +340,7 @@ export function useCreateSublist(listId: string) {
         note: draft.note ?? null,
         budget: draft.budget ?? null,
         template: draft.template ?? null,
+        private_to: draft.private ? (user?.id ?? null) : null,
         sort_order: draft.sort_order,
         created_by: user?.id ?? null,
         created_at: now,
@@ -351,6 +360,7 @@ export function useCreateSublist(listId: string) {
           store: null,
           link: null,
           photo_path: null,
+          private_to: draft.private ? (user?.id ?? null) : null,
           checked: false,
           added_by: user?.id ?? null,
           checked_by: null,
@@ -411,6 +421,7 @@ export function prepareSublistDraft(
     note: input.note?.trim() ? input.note.trim().slice(0, 200) : null,
     template: input.template ?? null,
     budget: input.budget ?? null,
+    private: input.private ?? false,
     sort_order: nextSublistSortOrder(client, listId),
   }
 }
@@ -687,6 +698,35 @@ export function useRestoreSublistLinks(listId: string) {
     },
     onSettled: (_d, _e, links) => {
       for (const l of links) endLocalWrite(linkKey(l.sublist_id, l.item_id))
+    },
+  })
+}
+
+/**
+ * Share an "Only me" list with the household. One way only: the database
+ * shares the private items on it in the same statement, and refuses to make
+ * anything private again (housemates will have seen it).
+ */
+export function useShareSublist(listId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async (sublist: Sublist): Promise<Sublist> => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new Error('Sharing a list needs a connection.')
+      }
+      const { data, error } = await supabase
+        .from('sublists')
+        .update({ private_to: null })
+        .eq('id', sublist.id)
+        .select(SUBLIST_COLUMNS)
+        .single()
+      if (error) throw new Error(rpcErrorMessage(error))
+      return data
+    },
+    onSuccess: (sublist) => {
+      upsertSublistInCache(client, listId, sublist)
+      void client.invalidateQueries({ queryKey: qk.items(listId) })
+      void client.invalidateQueries({ queryKey: qk.sublistLinks(listId) })
     },
   })
 }

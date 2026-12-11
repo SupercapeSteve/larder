@@ -62,7 +62,7 @@ function notifyHouseholdAdd(listId: string, itemName: string): void {
 }
 
 export const ITEM_COLUMNS =
-  'id, list_id, name, quantity, category, note, price, for_whom, store, link, photo_path, checked, added_by, checked_by, checked_at, source, sort_order, created_at, updated_at'
+  'id, list_id, name, quantity, category, note, price, for_whom, store, link, photo_path, private_to, checked, added_by, checked_by, checked_at, source, sort_order, created_at, updated_at'
 
 export function sortItems(items: readonly Item[]): Item[] {
   return [...items].sort((a, b) => {
@@ -133,6 +133,7 @@ function optimisticItem(
     store: null,
     link: null,
     photo_path: null,
+    private_to: draft.private ? userId : null,
     checked: false,
     added_by: userId,
     checked_by: null,
@@ -151,6 +152,8 @@ export type NewItemDraft = {
   note?: string | null
   /** Optional sub-list to attach the item to AFTER the item row commits. */
   sublistId?: string | null
+  /** Added to an "Only me" list: the item is private to the person adding it. */
+  private?: boolean
 }
 
 export function useAddItem(listId: string) {
@@ -160,6 +163,7 @@ export function useAddItem(listId: string) {
 
   return useMutation({
     mutationFn: async (draft: NewItemDraft & { id: string; sort_order: number }): Promise<Item> => {
+      if (draft.private && !user) throw new Error('Your session expired. Sign in again.')
       const row = {
         id: draft.id,
         list_id: listId,
@@ -169,6 +173,9 @@ export function useAddItem(listId: string) {
         note: draft.note ?? null,
         source: 'app',
         sort_order: draft.sort_order,
+        // Set in the insert itself: the row is never visible to anyone else,
+        // not even for a moment.
+        ...(draft.private && user ? { private_to: user.id } : {}),
       }
       const linkRow = draft.sublistId
         ? { sublist_id: draft.sublistId, item_id: draft.id, list_id: listId }
@@ -212,7 +219,8 @@ export function useAddItem(listId: string) {
         }
       }
 
-      notifyHouseholdAdd(listId, data.quantity ? `${data.quantity} ${data.name}` : data.name)
+      // Never tell the household about an "Only me" item.
+      if (!data.private_to) notifyHouseholdAdd(listId, data.quantity ? `${data.quantity} ${data.name}` : data.name)
       return data
     },
     onMutate: async (draft) => {
@@ -484,6 +492,8 @@ export function useRestoreItems(listId: string) {
         store: item.store ?? null,
         link: item.link ?? null,
         photo_path: item.photo_path ?? null,
+        // Undo must bring a private item back private.
+        private_to: item.private_to ?? null,
         checked: item.checked,
         checked_by: item.checked_by,
         checked_at: item.checked_at,

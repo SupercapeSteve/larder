@@ -40,6 +40,15 @@ type ItemRow = {
   quantity: string | null
   category: string | null
   checked: boolean
+  private_to?: string | null
+}
+
+/**
+ * The service role bypasses RLS, so every read is narrowed by hand to what the
+ * token's owner may see: shared rows, plus their own "Only me" ones.
+ */
+function visibleTo(userId: string): string {
+  return `private_to.is.null,private_to.eq.${userId}`
 }
 
 type TokenRow = {
@@ -201,14 +210,18 @@ async function handleAdd(
   const spokenList = requestedList(text ?? '')
 
   const [{ data: existingRows, error: existingError }, { data: ruleRows }, { data: listRows }, { data: memberRows }] = await Promise.all([
-    db.from('items').select('id, name, quantity, category, checked, for_whom').eq('list_id', token.list_id),
+    db.from('items').select('id, name, quantity, category, checked, for_whom, private_to').eq('list_id', token.list_id).or(visibleTo(token.user_id)),
     db.from('category_rules').select('keyword, category').eq('household_id', householdId),
     spokenList
-      ? db.from('sublists').select('id, name').eq('list_id', token.list_id)
-      : Promise.resolve({ data: [] as Array<{ id: string; name: string }> }),
+      ? db.from('sublists').select('id, name, private_to').eq('list_id', token.list_id).or(visibleTo(token.user_id))
+      : Promise.resolve({ data: [] as Array<{ id: string; name: string; private_to: string | null }> }),
     db.from('household_members').select('user_id').eq('household_id', householdId),
   ])
-  const target = spokenList ? matchListName(spokenList, (listRows ?? []) as Array<{ id: string; name: string }>) : null
+  const target = spokenList
+    ? matchListName(spokenList, (listRows ?? []) as Array<{ id: string; name: string; private_to: string | null }>)
+    : null
+  // Adding to your own "Only me" list makes the new items private too.
+  const privateTarget = Boolean(target?.private_to)
   if (existingError) {
     console.error('siri/add could not read the list', existingError)
     return speak('I couldn’t reach your list just now. Try again in a moment.', {}, false)
@@ -262,6 +275,7 @@ async function handleAdd(
         // No JWT on this request, so the trigger leaves added_by alone and
         // trusts what we send — the token's owner is the actor.
         added_by: token.user_id,
+        private_to: privateTarget ? token.user_id : null,
         sort_order: base + index,
       })),
     )
@@ -289,7 +303,13 @@ async function handleAdd(
 
   if (target) {
     // Things already on the main list still go on the named list.
-    const ids = [...toInsert.map((d) => d.id), ...toRestore.map((i) => i.id), ...alreadyThere.map((i) => i.id)]
+    // A private item can't go on a shared list (the database refuses it).
+    const linkable = (i: ItemRow) => privateTarget || !i.private_to
+    const ids = [
+      ...toInsert.map((d) => d.id),
+      ...toRestore.filter(linkable).map((i) => i.id),
+      ...alreadyThere.filter(linkable).map((i) => i.id),
+    ]
     const { error } = await db
       .from('sublist_items')
       .upsert(
@@ -305,6 +325,8 @@ async function handleAdd(
     return speak(`Added ${listToSentence(all)} to ${target.name}.`, {
       added: added.length,
       list: target.name,
+      // Tells the entry point not to push this to the household.
+      private: privateTarget,
     }, true)
   }
 
@@ -330,6 +352,7 @@ async function handleRead(db: SupabaseClient, token: TokenRow): Promise<Response
     .from('items')
     .select('id, name, quantity, category, checked')
     .eq('list_id', token.list_id)
+    .or(visibleTo(token.user_id))
     .eq('checked', false)
     .order('sort_order', { ascending: true })
     .limit(100)
@@ -373,6 +396,7 @@ async function handleCheck(
     .from('items')
     .select('id, name, quantity, category, checked')
     .eq('list_id', token.list_id)
+    .or(visibleTo(token.user_id))
     .eq('checked', false)
     .limit(200)
 
@@ -404,6 +428,7 @@ async function handleCheck(
     .update({ checked: true, checked_by: token.user_id, checked_at: new Date().toISOString() })
     .eq('id', partial.id)
     .eq('list_id', token.list_id)
+    .or(visibleTo(token.user_id))
 
   if (updateError) {
     console.error('siri/check update failed', updateError)
@@ -540,8 +565,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
       response = await handleAdd(db, token, (list as { household_id: string }).household_id, body.text)
       // Only nudge housemates about an add that actually happened. speak()
       // always answers 200, so success is the ok flag in the body.
-      const added = ((await response.clone().json()) as { ok?: unknown }).ok === true
-      if (added && body.text) {
+      const result = (await response.clone().json()) as { ok?: unknown; private?: unknown }
+      const added = result.ok === true
+      // Never push an "Only me" add to the rest of the household.
+      if (added && result.private !== true && body.text) {
         const clean = stripRequest(body.text)
         const householdId = (list as { household_id: string }).household_id
         // Never block Siri's voice reply on the push — but keep the isolate

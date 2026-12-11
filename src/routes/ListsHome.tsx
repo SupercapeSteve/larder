@@ -141,7 +141,7 @@ export default function ListsHome() {
               tone={toneFor(sub.template)}
               emoji={sub.emoji ?? templateFor(sub.template)?.emoji ?? DEFAULT_SUBLIST_EMOJI}
               title={sub.name}
-              meta={progressLabel(progress.total, progress.done)}
+              meta={`${sub.private_to ? '🔒 Only you · ' : ''}${progressLabel(progress.total, progress.done)}`}
               progress={progress}
               onClick={() => navigate(listPath(householdId, sub.id))}
             />

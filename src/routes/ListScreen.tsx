@@ -7,6 +7,7 @@ import {
   Eye,
   History,
   LayoutGrid,
+  Lock,
   Pencil,
   Plus,
   RotateCcw,
@@ -58,6 +59,7 @@ import {
   useRestoreSublistLinks,
   useSublistLinks,
   useSublists,
+  useShareSublist,
   useUnlinkSublistItem,
   useUpdateSublist,
 } from '@/hooks/useSublists'
@@ -126,6 +128,7 @@ export default function ListScreen() {
 
   const createSublist = useCreateSublist(listId)
   const updateSublist = useUpdateSublist(listId)
+  const shareSublist = useShareSublist(listId)
   const deleteSublist = useDeleteSublist(listId)
   const linkSublistItem = useLinkSublistItem(listId)
   const unlinkSublistItem = useUnlinkSublistItem(listId)
@@ -403,8 +406,10 @@ export default function ListScreen() {
       return
     }
 
+    // An "Only me" item can't join a shared list, so it doesn't count as a match there.
     const existing = allItems.find(
-      (i) => i.name.trim().toLowerCase() === draft.name.trim().toLowerCase(),
+      (i) =>
+        i.name.trim().toLowerCase() === draft.name.trim().toLowerCase() && fitsList(i, targetSublist),
     )
 
     if (existing) {
@@ -438,7 +443,7 @@ export default function ListScreen() {
             label: 'Add anyway',
             onAct: () => {
               addItem.mutate(
-                { ...draft, sublistId: targetSublist?.id ?? null },
+                { ...draft, sublistId: targetSublist?.id ?? null, private: Boolean(targetSublist?.private_to) },
                 {
                   onError: (error) =>
                     showToast({ message: (error as Error).message, tone: 'error' }),
@@ -452,7 +457,7 @@ export default function ListScreen() {
     }
 
     addItem.mutate(
-      { ...draft, sublistId: targetSublist?.id ?? null },
+      { ...draft, sublistId: targetSublist?.id ?? null, private: Boolean(targetSublist?.private_to) },
       {
         onError: (error) => showToast({ message: (error as Error).message, tone: 'error' }),
       },
@@ -478,7 +483,8 @@ export default function ListScreen() {
       if (!draft) continue
       floor = draft.sort_order + 1
       const existing = allItems.find(
-        (i) => i.name.trim().toLowerCase() === draft.name.trim().toLowerCase(),
+        (i) =>
+          i.name.trim().toLowerCase() === draft.name.trim().toLowerCase() && fitsList(i, activeSublist),
       )
       if (existing) {
         if (existing.checked) onToggle(existing)
@@ -487,7 +493,7 @@ export default function ListScreen() {
         }
       } else {
         addItem.mutate(
-          { ...draft, sublistId: activeSublist?.id ?? null },
+          { ...draft, sublistId: activeSublist?.id ?? null, private: Boolean(activeSublist?.private_to) },
           {
             onError: (error) => showToast({ message: (error as Error).message, tone: 'error' }),
           },
@@ -522,6 +528,11 @@ export default function ListScreen() {
     })
   }
 
+  /** Can this item go on that list? "Only me" items stay off shared lists. */
+  function fitsList(item: Item, target: Sublist | null | undefined): boolean {
+    return !target || !item.private_to || Boolean(target.private_to)
+  }
+
   // Always through here, never a bare mutate(). A rejected toggle rolls the
   // optimistic update back, and without a message that reads as "the checkbox
   // is broken" rather than "the server said no".
@@ -541,7 +552,8 @@ export default function ListScreen() {
 
     // Changing the aisle by hand is a correction — remember it, so the same
     // thing is filed properly next shop instead of needing the same fix again.
-    if (edits.category && edits.category !== item.category && householdId) {
+    // Never for an "Only me" item: household rules are visible to everyone.
+    if (edits.category && edits.category !== item.category && householdId && !item.private_to) {
       saveRule.mutate({ keyword: edits.name, category: edits.category })
     }
 
@@ -572,6 +584,7 @@ export default function ListScreen() {
     if (!listId || !sublistModal.open) return
     savedSublist.current = true
     const editingSub = sublistModal.sublist
+    const targetPrivate = editingSub ? Boolean(editingSub.private_to) : payload.private
     const onErr = (error: unknown) =>
       showToast({ message: (error as Error).message, tone: 'error' })
 
@@ -588,7 +601,9 @@ export default function ListScreen() {
       floor = draft.sort_order + 1
 
       const match = allItems.find(
-        (i) => i.name.trim().toLowerCase() === draft.name.trim().toLowerCase(),
+        (i) =>
+          i.name.trim().toLowerCase() === draft.name.trim().toLowerCase() &&
+          (targetPrivate || !i.private_to),
       )
       if (match) {
         if (match.checked) onToggle(match)
@@ -621,7 +636,7 @@ export default function ListScreen() {
         }
       }
       for (const draft of newItemDrafts) {
-        addItem.mutate({ ...draft, sublistId: editingSub.id }, { onError: onErr })
+        addItem.mutate({ ...draft, sublistId: editingSub.id, private: targetPrivate }, { onError: onErr })
       }
 
       showToast({ message: `Updated ${payload.name}.` })
@@ -634,6 +649,7 @@ export default function ListScreen() {
       note: payload.note,
       template: payload.template,
       budget: payload.budget,
+      private: payload.private,
     })
     if (!draft) return
 
@@ -845,6 +861,7 @@ export default function ListScreen() {
                   >
                     <span aria-hidden>{sub.emoji ?? DEFAULT_SUBLIST_EMOJI}</span>
                     <span className="truncate">{sub.name}</span>
+                    {sub.private_to ? <Lock className="h-3 w-3 shrink-0 opacity-70" aria-label="Only you" /> : null}
                     <span
                       className={`shrink-0 rounded-full px-1.5 text-[11px] ${
                         selected
@@ -1005,6 +1022,12 @@ export default function ListScreen() {
                 <h2 className="truncate text-lg font-bold tracking-tight text-white">
                   {activeSublist.name}
                 </h2>
+                {activeSublist.private_to ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold text-white">
+                    <Lock className="h-3 w-3" aria-hidden />
+                    Only you
+                  </span>
+                ) : null}
               </div>
               <p className="mt-0.5 text-sm text-white/80">
                 {scopedItems.length === 0
@@ -1418,6 +1441,15 @@ export default function ListScreen() {
         }
         onSave={onSaveSublistSheet}
         onDelete={canEdit ? onDeleteSublist : undefined}
+        onShare={
+          canEdit
+            ? (sub) =>
+                shareSublist.mutate(sub, {
+                  onSuccess: () => showToast({ message: `Shared ${sub.name} with the household.` }),
+                  onError: (error) => showToast({ message: (error as Error).message, tone: 'error' }),
+                })
+            : undefined
+        }
         onClose={() => {
           const backToTiles = sublistModal.open && sublistModal.fromTiles && !savedSublist.current
           savedSublist.current = false

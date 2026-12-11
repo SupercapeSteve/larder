@@ -58,7 +58,7 @@ export function AddItemBar({
   }
 
   const placeholder = activeSublist
-    ? `Add to ${activeSublist.emoji ?? DEFAULT_SUBLIST_EMOJI} ${activeSublist.name}…`
+    ? `Add to ${activeSublist.emoji ?? DEFAULT_SUBLIST_EMOJI} ${activeSublist.name}${activeSublist.private_to ? ' (only you)' : ''}…`
     : 'Add an item…'
 
   return (

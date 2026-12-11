@@ -27,6 +27,7 @@ const LISTS = [
   { name: 'Back to school', emoji: '🎒', template: 'back-to-school', total: 9, done: 9 },
   { name: 'Mia’s 7th birthday party with a much longer name', emoji: '🎂', template: 'birthday', total: 0, done: 0 },
   { name: 'Office supplies', emoji: '🖇️', template: 'office', total: 4, done: 1 },
+  { name: 'Secret Santa', emoji: '🎁', template: 'christmas', total: 3, done: 0, private: true },
 ]
 const HOUSEHOLDS = [
   { id: 'a1b2c3', name: 'Mayerhofer Home', role: 'owner', memberCount: 4 },
@@ -48,7 +49,7 @@ export default function DevMotion() {
   const [template, setTemplate] = useState<ListTemplate | null>(null)
   const [skeleton, setSkeleton] = useState(false)
   const close = () => setSheet(null)
-  const [items, setItems] = useState(() => ['Apples', 'Bananas', 'Carrots', 'Dates', 'Eggplant'].map(fake).map((it, i) => i === 1 ? { ...it, photo_path: DEV_PHOTO, price: 12.5, store: 'Kmart', for_whom: 'Mia', link: 'https://www.kmart.com.au/product/kettle-123' } : i === 3 ? { ...it, price: 1299, store: 'JB Hi-Fi' } : it))
+  const [items, setItems] = useState(() => ['Apples', 'Bananas', 'Carrots', 'Dates', 'Eggplant'].map(fake).map((it, i) => i === 1 ? { ...it, photo_path: DEV_PHOTO, price: 12.5, store: 'Kmart', for_whom: 'Mia', link: 'https://www.kmart.com.au/product/kettle-123' } : i === 3 ? { ...it, price: 1299, store: 'JB Hi-Fi' } : i === 4 ? { ...it, name: 'Necklace for Mum', private_to: 'me' } : it))
   const [editingItem, setEditingItem] = useState<Item | null>(null)
   const toggle = (item: Item) => setItems((all) => all.map((i) => (i.id === item.id ? { ...i, checked: !i.checked } : i)))
   const row = (item: Item) => (
@@ -65,7 +66,7 @@ export default function DevMotion() {
             <Tile wide tone="tile-accent" emoji="🛒" title="Everything" meta={`${progressLabel(33, 17)} · every list in one shop`} progress={{ total: 33, done: 17 }} onClick={() => {}} />
             {LISTS.map((l) => (
               <Tile key={l.name} tone={toneFor(l.template)} emoji={l.emoji ?? templateFor(l.template)?.emoji ?? '📝'} title={l.name}
-                meta={progressLabel(l.total, l.done)} progress={{ total: l.total, done: l.done }} onClick={() => {}} />
+                meta={`${'private' in l ? '🔒 Only you · ' : ''}${progressLabel(l.total, l.done)}`} progress={{ total: l.total, done: l.done }} onClick={() => {}} />
             ))}
             <AddTile label="New list" onClick={() => setSheet('templates')} />
           </TileGrid>

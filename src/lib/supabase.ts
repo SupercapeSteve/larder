@@ -42,7 +42,13 @@ export const supabase: SupabaseClient<Database> = createClient<Database>(
       },
     },
     global: {
-      headers: { 'x-client-info': 'larder-pwa' },
+      headers: {
+        'x-client-info': 'larder-pwa',
+        // Tells the database this copy of the app understands "Only me" lists.
+        // Older copies don't send it, so private lists stay hidden from them
+        // rather than being shown (and added to) as ordinary shared lists.
+        'x-larder-client': '2',
+      },
     },
   },
 )

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { Check, ExternalLink, Gift, MoreHorizontal, RotateCcw, Store, Trash2 } from 'lucide-react'
+import { Check, ExternalLink, Gift, Lock, MoreHorizontal, RotateCcw, Store, Trash2 } from 'lucide-react'
 import { formatMoney, linkHost } from '@/lib/money'
 import { PhotoThumb } from '@/components/ItemPhoto'
 import { useHaptic, usePreferences } from '@/hooks/usePreferences'
@@ -410,8 +410,14 @@ export function ItemRow({
             ) : null}
           </span>
 
-          {item.for_whom || item.store || item.link ? (
+          {item.private_to || item.for_whom || item.store || item.link ? (
             <span className="mt-1 flex min-w-0 flex-wrap items-center gap-1">
+              {item.private_to ? (
+                <span className="row-chip" title="Only you can see this">
+                  <Lock className="h-3 w-3 shrink-0" aria-hidden />
+                  <span className="truncate">Only you</span>
+                </span>
+              ) : null}
               {item.for_whom ? (
                 <span className="row-chip">
                   <Gift className="h-3 w-3 shrink-0" aria-hidden />

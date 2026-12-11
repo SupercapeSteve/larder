@@ -27,6 +27,17 @@ export const highlightImportance = (h: Highlight): Importance => (typeof h === '
 
 export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: '1.11.0',
+    date: 'December 2026',
+    title: '“Only me” lists',
+    summary: 'Keep a list to yourself: perfect for presents.',
+    highlights: [
+      { text: 'Turn on "Only me" when you make a list, and only you will see it and what you add to it. Everyone else’s list stays exactly as it was.', importance: 3 },
+      { text: 'Private things show a small lock, and never appear in anyone else’s Buy again, notifications or Siri.', importance: 2 },
+      { text: 'Changed your mind? Open the list and tap "Share with household".', importance: 1 },
+    ],
+  },
+  {
     version: '1.10.0',
     date: 'December 2026',
     title: 'Photos on items',

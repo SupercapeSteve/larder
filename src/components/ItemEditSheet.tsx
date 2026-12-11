@@ -234,7 +234,8 @@ export function ItemEditSheet({
             onChange={(e) => setNote(e.target.value)}
           />
 
-          <ItemPhotoField item={item} />
+          {/* Photos are readable by the whole household, so not on "Only me" items. */}
+          {item.private_to ? null : <ItemPhotoField item={item} />}
 
           {/* ── Price, who it's for, where to buy it ─────────────────────── */}
           {showDetails ? (
@@ -347,7 +348,7 @@ export function ItemEditSheet({
                 Lists
               </span>
               <div className="flex flex-wrap gap-1.5">
-                {sublists.map((sublist) => {
+                {sublists.filter((s) => !item.private_to || s.private_to).map((sublist) => {
                   const active = selectedSublists.has(sublist.id)
                   return (
                     <button
