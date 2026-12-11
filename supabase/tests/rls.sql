@@ -628,6 +628,35 @@ begin
   exception when check_violation then blocked := true; end;
   if not blocked then raise exception 'FAIL: sublists.template accepted junk'; end if;
 
+  -- Item details: editors can set them; script links and negative prices are refused.
+  update public.items set price = 12.50, store = 'Kmart', for_whom = 'Mia', link = 'https://example.com/a?b=1'
+  where id = iid_a;
+  if (select price from public.items where id = iid_a) <> 12.50 then
+    raise exception 'FAIL: editor could not set item details';
+  end if;
+  blocked := false;
+  begin update public.items set link = 'javascript:alert(1)' where id = iid_a;
+  exception when check_violation then blocked := true; end;
+  if not blocked then raise exception 'FAIL: items.link accepted a javascript: URL'; end if;
+  blocked := false;
+  begin update public.items set price = -1 where id = iid_a;
+  exception when check_violation then blocked := true; end;
+  if not blocked then raise exception 'FAIL: items.price accepted a negative price'; end if;
+
+  -- Household: an admin sets the currency, but can't touch the invite code directly.
+  update public.households set currency = 'AUD' where id = hid_a;
+  if (select currency from public.households where id = hid_a) is distinct from 'AUD' then
+    raise exception 'FAIL: admin could not set household currency';
+  end if;
+  blocked := false;
+  begin update public.households set join_code = 'HACKED' where id = hid_a;
+  exception when insufficient_privilege then blocked := true; end;
+  if not blocked then raise exception 'FAIL: browser changed join_code directly'; end if;
+  blocked := false;
+  begin update public.households set currency = 'dollars' where id = hid_a;
+  exception when check_violation then blocked := true; end;
+  if not blocked then raise exception 'FAIL: households.currency accepted junk'; end if;
+
   insert into public.sublist_items (sublist_id, item_id, list_id)
   values (sid_a, iid_a, lid_a);
 
@@ -651,6 +680,10 @@ begin
   if n <> 1 then raise exception 'FAIL: viewer could not read sublist'; end if;
   select count(*) into n from public.sublist_items where sublist_id = sid_a;
   if n <> 1 then raise exception 'FAIL: viewer could not read sublist_items'; end if;
+
+  with upd as (update public.households set currency = 'USD' where id = hid_a returning 1)
+  select count(*) into n from upd;
+  if n <> 0 then raise exception 'FAIL: viewer changed the household currency'; end if;
 
   blocked := false;
   begin insert into public.sublists (list_id, name) values (lid_a, 'Viewer Dish');
@@ -676,7 +709,7 @@ begin
   select count(*) into n from public.items where id = iid_a;
   if n <> 1 then raise exception 'FAIL: deleting a sublist deleted the main-list item'; end if;
 
-  raise notice 'PASS  sublists: isolated across households, read-only for viewers, templates checked, safe on delete';
+  raise notice 'PASS  sublists: isolated across households, read-only for viewers, templates, item details and currency checked, safe on delete';
 end;
 $$;
 
