@@ -62,11 +62,15 @@ export function PhotoViewer({ url, alt, onClose }: { url: string | null; alt: st
   if (url) last.current = url
   useEffect(() => {
     if (!url) return
+    // Capture on window, before the item sheet's own Escape handler, so
+    // Escape closes only the photo.
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') sheet.close()
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      sheet.close()
     }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [url, sheet])
 
   if (!sheet.mounted || !last.current) return null

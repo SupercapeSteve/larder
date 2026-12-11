@@ -106,14 +106,15 @@ async function flushSigning(): Promise<void> {
         fail(new Error(error?.message ?? 'Couldn’t load the photo.'))
         continue
       }
+      // Answers come back in request order; match by path where echoed.
       const byPath = new Map(data.map((d) => [d.path, d]))
-      for (const path of chunk) {
-        const signed = byPath.get(path)
+      chunk.forEach((path, index) => {
+        const signed = byPath.get(path) ?? data[index]
         for (const w of batch.get(path) ?? []) {
           if (signed?.signedUrl && !signed.error) w.resolve(signed.signedUrl)
           else w.reject(new Error(signed?.error ?? 'Couldn’t load the photo.'))
         }
-      }
+      })
     } catch (error) {
       fail(error instanceof Error ? error : new Error('Couldn’t load the photo.'))
     }

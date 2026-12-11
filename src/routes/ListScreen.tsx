@@ -241,14 +241,8 @@ export default function ListScreen() {
   const allItems = itemsQuery.data ?? []
 
   // Deleted items keep their photo for Undo; once a day an editor's device
-  // clears photos nothing points at. Only against a fresh fetch, never the
-  // cache restored at start-up.
-  usePhotoSweep(
-    list?.id,
-    itemsQuery.data,
-    household ? can(household.role, 'editItems') : false,
-    itemsQuery.isFetchedAfterMount && !itemsQuery.isFetching,
-  )
+  // clears photos nothing points at (checked against the server).
+  usePhotoSweep(list?.id, household ? can(household.role, 'editItems') : false)
 
   // Scope items to the active sub-list (if any) BEFORE applying search.
   // Search narrows what is rendered, never what is counted or cleared —

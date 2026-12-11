@@ -109,37 +109,46 @@ const ORPHAN_AFTER_MS = 24 * 60 * 60 * 1000
  * Once a day, an editor's device removes photos in this list that no item
  * points at and that are over a day old.
  *
- * Only runs against a fresh fetch of the items (`fresh`): the cache restored
- * at start-up can be stale, and sweeping against it could remove a photo that
- * was just added on another phone.
+ * The references come straight from the server, never from the query cache:
+ * the cache restored at start-up can be days old, and any local write marks it
+ * "fetched", so sweeping against it could delete live photos.
  */
-export function usePhotoSweep(
-  listId: string | undefined,
-  items: readonly Item[] | undefined,
-  enabled: boolean,
-  fresh: boolean,
-) {
+export function usePhotoSweep(listId: string | undefined, enabled: boolean) {
   const ran = useRef(false)
   useEffect(() => {
-    if (ran.current || !enabled || !fresh || !listId || !items || offline()) return
-    // PostgREST returns at most 1000 rows; past that the list isn't complete.
-    if (items.length >= 1000) return
+    if (ran.current || !enabled || !listId || offline()) return
     const key = `photoSweep.${listId}`
     const last = Number(readLocal(key) ?? 0)
     if (Date.now() - last < SWEEP_EVERY_MS) return
     ran.current = true
 
-    const referenced = new Set(items.map((i) => i.photo_path).filter(Boolean))
     void (async () => {
-      const { data, error } = await supabase.storage.from(PHOTO_BUCKET).list(listId, { limit: 1000 })
-      if (error || !data) return
+      const { data: objects, error: listError } = await supabase.storage
+        .from(PHOTO_BUCKET)
+        .list(listId, { limit: 1000 })
+      if (listError || !objects) return
       const cutoff = Date.now() - ORPHAN_AFTER_MS
-      const orphans = data
-        .filter((o) => o.id && o.created_at && Date.parse(o.created_at) < cutoff)
-        .map((o) => `${listId}/${o.name}`)
-        .filter((path) => !referenced.has(path))
-      if (orphans.length > 0) await supabase.storage.from(PHOTO_BUCKET).remove(orphans)
+      const old = objects.filter((o) => o.id && o.created_at && Date.parse(o.created_at) < cutoff)
+      if (old.length === 0) {
+        writeLocal(key, String(Date.now()))
+        return
+      }
+      // Read the references after listing, so a photo attached in between is
+      // still counted. A capped or failed read means we don't know: stop.
+      const { data: rows, error } = await supabase
+        .from('items')
+        .select('photo_path')
+        .eq('list_id', listId)
+        .not('photo_path', 'is', null)
+        .limit(1000)
+      if (error || !rows || rows.length >= 1000) return
+      const referenced = new Set(rows.map((r) => r.photo_path))
+      const orphans = old.map((o) => `${listId}/${o.name}`).filter((path) => !referenced.has(path))
+      if (orphans.length > 0) {
+        const { error: removeError } = await supabase.storage.from(PHOTO_BUCKET).remove(orphans)
+        if (removeError) return
+      }
       writeLocal(key, String(Date.now()))
     })().catch(() => undefined)
-  }, [listId, items, enabled, fresh])
+  }, [listId, enabled])
 }
