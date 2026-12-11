@@ -147,3 +147,11 @@ Approved plan: (1) departments + catalog, (2) real lists + tile grid + templates
 - **Money:** `src/lib/money.ts` (`parseMoney` takes "12,50" / "$1,299.00"; `formatMoney` uses the device locale). `ItemEdits` detail fields are optional: left out = unchanged.
 - **Views:** store and person chips are dynamic quick views (`store:<key>`, `for:<key>`). Gift lists are filtered by person rather than regrouped.
 - **Sheets reset on identity, not on every render:** `ItemEditSheet` resets when `item.id` changes and `SublistSheet` on open/target change. Parents pass fresh Sets every render; resetting on those wiped typing during realtime updates.
+
+## Claude — 2026-12-10 (v1.10.0, release 4 of 5: "Photos on items")
+
+- **Storage:** private bucket `item-photos` (JPEG only, 1 MB). Object path `<list_id>/<item_id>_<uuid>.jpg`; `public.item_photo_list(name)` returns the list id or null (never raises) and the policies gate read on `can_access_list` and insert/delete on `can_edit_list`. No UPDATE policy: photos are never overwritten (fresh uuid per upload, cached for a year).
+- **Pointer:** `items.photo_path` must start with the row's own `<list_id>/<id>_` (check constraint). It is never part of the item sheet's Save patch; photo changes are their own mutations (`hooks/useItemPhotos.ts`) and need a connection (not queued).
+- **Reading:** signed URLs only, batched per tick (`signPhoto` in `lib/itemPhotos.ts`), kept in memory under `['photo-url', path]` (not persisted: bearer tokens). DEV harness paths start with `dev:`.
+- **Cleanup:** replace/remove deletes the old object after the pointer changes. Deleting an item keeps the photo so Undo works; `usePhotoSweep` (editors, once a day per list, only after a fresh items fetch, skipped at 1000+ items) removes objects nothing points at that are over a day old. SQL cannot delete storage objects, so photos of deleted households/accounts are unreachable but not removed.
+- **R5 note:** photo read is list-scoped, so any household member can sign any photo in the list. Private items must not get photos (or need a per-user prefix).

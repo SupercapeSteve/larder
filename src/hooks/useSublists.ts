@@ -16,7 +16,7 @@ const SUBLIST_COLUMNS =
   'id, list_id, name, emoji, note, template, budget, sort_order, created_by, created_at, updated_at'
 const SUBLIST_LINK_COLUMNS = 'sublist_id, item_id, list_id, created_at'
 const ITEM_COLUMNS =
-  'id, list_id, name, quantity, category, note, price, for_whom, store, link, checked, added_by, checked_by, checked_at, source, sort_order, created_at, updated_at'
+  'id, list_id, name, quantity, category, note, price, for_whom, store, link, photo_path, checked, added_by, checked_by, checked_at, source, sort_order, created_at, updated_at'
 
 export function linkKey(sublistId: string, itemId: string): string {
   return `link:${sublistId}:${itemId}`
@@ -214,6 +214,7 @@ export function useCreateSublist(listId: string) {
         for_whom: null,
         store: null,
         link: null,
+        photo_path: null,
         checked: false,
         added_by: user?.id ?? null,
         checked_by: null,
@@ -349,6 +350,7 @@ export function useCreateSublist(listId: string) {
           for_whom: null,
           store: null,
           link: null,
+          photo_path: null,
           checked: false,
           added_by: user?.id ?? null,
           checked_by: null,

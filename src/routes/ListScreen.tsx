@@ -32,6 +32,7 @@ import { AppShell } from '@/components/AppShell'
 import { AddItemBar } from '@/components/AddItemBar'
 import { ItemRow } from '@/components/ItemRow'
 import { ItemEditSheet } from '@/components/ItemEditSheet'
+import { usePhotoSweep } from '@/hooks/useItemPhotos'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ConnectionIndicator } from '@/components/ConnectionIndicator'
 import { Tip } from '@/components/Tip'
@@ -238,6 +239,16 @@ export default function ListScreen() {
   }, [membersQuery.data])
 
   const allItems = itemsQuery.data ?? []
+
+  // Deleted items keep their photo for Undo; once a day an editor's device
+  // clears photos nothing points at. Only against a fresh fetch, never the
+  // cache restored at start-up.
+  usePhotoSweep(
+    list?.id,
+    itemsQuery.data,
+    household ? can(household.role, 'editItems') : false,
+    itemsQuery.isFetchedAfterMount && !itemsQuery.isFetching,
+  )
 
   // Scope items to the active sub-list (if any) BEFORE applying search.
   // Search narrows what is rendered, never what is counted or cleared —
@@ -1376,7 +1387,7 @@ export default function ListScreen() {
       />
 
       <ItemEditSheet
-        item={editing}
+        item={editing ? (allItems.find((i) => i.id === editing.id) ?? editing) : null}
         currency={currency}
         people={peopleSuggestions}
         stores={storeSuggestions}

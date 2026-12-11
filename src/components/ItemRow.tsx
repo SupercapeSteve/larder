@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { Check, ExternalLink, Gift, MoreHorizontal, RotateCcw, Store, Trash2 } from 'lucide-react'
 import { formatMoney, linkHost } from '@/lib/money'
+import { PhotoThumb } from '@/components/ItemPhoto'
 import { useHaptic, usePreferences } from '@/hooks/usePreferences'
 import { Avatar } from '@/components/Avatar'
 import { DEFAULT_SUBLIST_EMOJI } from '@/lib/sublists'
@@ -493,6 +494,8 @@ export function ItemRow({
             </span>
           ) : null}
         </span>
+
+        {item.photo_path ? <PhotoThumb path={item.photo_path} alt={item.name} /> : null}
 
         {canEdit ? (
           <button

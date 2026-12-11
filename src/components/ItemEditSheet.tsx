@@ -6,6 +6,7 @@ import { SheetGrabber, useSheet } from '@/components/sheet'
 import { CATEGORY_EMOJI, GROCERY_CATEGORIES, SHOPPING_CATEGORIES, toCategory } from '@/lib/categories'
 import { currencySymbol, linkHost, moneyInput, normaliseLink, parseMoney } from '@/lib/money'
 import { DEFAULT_SUBLIST_EMOJI } from '@/lib/sublists'
+import { ItemPhotoField } from '@/components/ItemPhoto'
 import type { Item, Sublist } from '@/types/database'
 import type { ItemEdits } from '@/hooks/useItems'
 
@@ -232,6 +233,8 @@ export function ItemEditSheet({
             maxLength={200}
             onChange={(e) => setNote(e.target.value)}
           />
+
+          <ItemPhotoField item={item} />
 
           {/* ── Price, who it's for, where to buy it ─────────────────────── */}
           {showDetails ? (

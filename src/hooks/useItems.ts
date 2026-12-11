@@ -61,8 +61,8 @@ function notifyHouseholdAdd(listId: string, itemName: string): void {
     .catch(() => undefined)
 }
 
-const ITEM_COLUMNS =
-  'id, list_id, name, quantity, category, note, price, for_whom, store, link, checked, added_by, checked_by, checked_at, source, sort_order, created_at, updated_at'
+export const ITEM_COLUMNS =
+  'id, list_id, name, quantity, category, note, price, for_whom, store, link, photo_path, checked, added_by, checked_by, checked_at, source, sort_order, created_at, updated_at'
 
 export function sortItems(items: readonly Item[]): Item[] {
   return [...items].sort((a, b) => {
@@ -132,6 +132,7 @@ function optimisticItem(
     for_whom: null,
     store: null,
     link: null,
+    photo_path: null,
     checked: false,
     added_by: userId,
     checked_by: null,
@@ -482,6 +483,7 @@ export function useRestoreItems(listId: string) {
         for_whom: item.for_whom ?? null,
         store: item.store ?? null,
         link: item.link ?? null,
+        photo_path: item.photo_path ?? null,
         checked: item.checked,
         checked_by: item.checked_by,
         checked_at: item.checked_at,

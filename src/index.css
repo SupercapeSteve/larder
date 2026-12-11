@@ -481,3 +481,11 @@ html[data-nav='fade']::view-transition-new(root) { animation: 200ms ease-out bot
   font-size: 11px; font-weight: 500; line-height: 1.35; color: rgb(var(--c-700));
 }
 .dark .row-chip { background: rgb(var(--c-800)); color: rgb(var(--c-300)); }
+.row-photo {
+  position: relative; flex-shrink: 0; width: 2.5rem; height: 2.5rem; overflow: hidden;
+  border-radius: 0.75rem; background: rgb(var(--c-100));
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.06);
+}
+.dark .row-photo { background: rgb(var(--c-800)); }
+.row-photo img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 340px) { .row-photo { width: 2.125rem; height: 2.125rem; } }

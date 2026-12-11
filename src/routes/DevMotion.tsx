@@ -35,6 +35,9 @@ const HOUSEHOLDS = [
 ] as unknown as HouseholdSummary[]
 
 const now = new Date().toISOString()
+const DEV_PHOTO = 'dev:data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#fde68a"/><rect x="120" y="110" width="160" height="130" rx="10" fill="#ef4444"/><rect x="110" y="90" width="180" height="40" rx="8" fill="#dc2626"/><rect x="190" y="90" width="20" height="150" fill="#facc15"/></svg>',
+)
 const fake = (name: string, i: number) =>
   ({ id: 'i' + i, list_id: 'l', name, quantity: null, category: 'Produce', note: null, checked: false, checked_by: null,
      checked_at: null, created_by: null, source: null, created_at: now, updated_at: now, sort_order: i }) as unknown as Item
@@ -45,7 +48,7 @@ export default function DevMotion() {
   const [template, setTemplate] = useState<ListTemplate | null>(null)
   const [skeleton, setSkeleton] = useState(false)
   const close = () => setSheet(null)
-  const [items, setItems] = useState(() => ['Apples', 'Bananas', 'Carrots', 'Dates', 'Eggplant'].map(fake).map((it, i) => i === 1 ? { ...it, price: 12.5, store: 'Kmart', for_whom: 'Mia', link: 'https://www.kmart.com.au/product/kettle-123' } : i === 3 ? { ...it, price: 1299, store: 'JB Hi-Fi' } : it))
+  const [items, setItems] = useState(() => ['Apples', 'Bananas', 'Carrots', 'Dates', 'Eggplant'].map(fake).map((it, i) => i === 1 ? { ...it, photo_path: DEV_PHOTO, price: 12.5, store: 'Kmart', for_whom: 'Mia', link: 'https://www.kmart.com.au/product/kettle-123' } : i === 3 ? { ...it, price: 1299, store: 'JB Hi-Fi' } : it))
   const [editingItem, setEditingItem] = useState<Item | null>(null)
   const toggle = (item: Item) => setItems((all) => all.map((i) => (i.id === item.id ? { ...i, checked: !i.checked } : i)))
   const row = (item: Item) => (

@@ -27,6 +27,17 @@ export const highlightImportance = (h: Highlight): Importance => (typeof h === '
 
 export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: '1.10.0',
+    date: 'December 2026',
+    title: 'Photos on items',
+    summary: 'Show exactly which one: add a photo to any item.',
+    highlights: [
+      { text: 'Add a photo to any item: tap the item, then "Add a photo". Take one or pick from your library. Everyone in the household sees it on the list.', importance: 3 },
+      { text: 'Tap a photo on the list to see it full size.', importance: 2 },
+      { text: 'Photos are private to your household and are shrunk before upload, so they don’t eat your data. Location details are removed.', importance: 1 },
+    ],
+  },
+  {
     version: '1.9.0',
     date: 'December 2026',
     title: 'Prices, budgets and who it’s for',

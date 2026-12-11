@@ -144,6 +144,7 @@ export type Database = {
           for_whom: string | null
           store: string | null
           link: string | null
+          photo_path: string | null
           checked: boolean
           added_by: string | null
           checked_by: string | null
@@ -164,6 +165,7 @@ export type Database = {
           for_whom?: string | null
           store?: string | null
           link?: string | null
+          photo_path?: string | null
           checked?: boolean
           added_by?: string | null
           checked_by?: string | null
@@ -184,6 +186,7 @@ export type Database = {
           for_whom?: string | null
           store?: string | null
           link?: string | null
+          photo_path?: string | null
           checked?: boolean
           added_by?: string | null
           checked_by?: string | null
