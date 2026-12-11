@@ -162,7 +162,7 @@ export default function ListsHome() {
         onClose={() => setPickingTemplate(false)}
         onPick={(template) => navigate(`/h/${householdId}?list=all&new=${template.id}`)}
       />
-      <HouseholdSwitcher open={switching} onClose={() => setSwitching(false)} currentId={householdId} />
+      <HouseholdSwitcher open={switching} onClose={() => setSwitching(false)} currentId={householdId} toTiles />
     </AppShell>
   )
 }

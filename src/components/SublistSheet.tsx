@@ -75,8 +75,12 @@ export function SublistSheet({
 
   const sheet = useSheet(open, onClose)
 
+  // Reset only when the sheet opens or switches to another list/template.
+  // The parent re-renders constantly (realtime, refetches) and hands in a new
+  // Set each time; resetting on that would wipe what the person picked.
+  const resetKey = open ? `${sublist?.id ?? "new"}:${template?.id ?? ""}` : null
   useEffect(() => {
-    if (!open) return
+    if (!resetKey) return
     if (sublist) {
       setName(sublist.name)
       setCustomEmoji(sublist.emoji ?? DEFAULT_SUBLIST_EMOJI)
@@ -94,7 +98,8 @@ export function SublistSheet({
     setItemFilter('')
     setNameError(null)
     setConfirmDeleteMode(false)
-  }, [open, sublist, linkedItemIds, template])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resetKey])
 
   // Recipes talk about dishes and ingredients; every other list about items.
   const kind = sublist ? templateFor(sublist.template) : template

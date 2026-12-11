@@ -25,10 +25,13 @@ export function HouseholdTiles({
   households,
   currentId,
   onPicked,
+  toTiles = false,
 }: {
   households: readonly HouseholdSummary[]
   currentId?: string
   onPicked?: () => void
+  /** Picked from the tiles screen: open the other household on its tiles too. */
+  toTiles?: boolean
 }) {
   const navigate = useTransitionNavigate()
   const { preferences } = usePreferences()
@@ -48,7 +51,7 @@ export function HouseholdTiles({
               onPicked?.()
               if (household.id === currentId) return
               writeLocal(LAST_HOUSEHOLD_KEY, household.id)
-              navigate(householdHome(household.id, preferences.openOnLists))
+              navigate(householdHome(household.id, toTiles || preferences.openOnLists))
             }}
           />
         )
@@ -68,20 +71,22 @@ export function HouseholdSwitcher({
   open,
   onClose,
   currentId,
+  toTiles = false,
 }: {
   open: boolean
   onClose: () => void
   currentId: string | undefined
+  toTiles?: boolean
 }) {
   return (
     <TileSheet open={open} onClose={onClose} title="Households" subtitle="Switch to another household's lists.">
-      <SwitcherBody currentId={currentId} />
+      <SwitcherBody currentId={currentId} toTiles={toTiles} />
     </TileSheet>
   )
 }
 
-function SwitcherBody({ currentId }: { currentId: string | undefined }) {
+function SwitcherBody({ currentId, toTiles }: { currentId: string | undefined; toTiles: boolean }) {
   const close = useCloseTileSheet()
   const households = useHouseholds().data ?? []
-  return <HouseholdTiles households={households} currentId={currentId} onPicked={close} />
+  return <HouseholdTiles households={households} currentId={currentId} onPicked={close} toTiles={toTiles} />
 }

@@ -674,11 +674,13 @@ export default function ListScreen() {
     <div className="shell-header-inner flex min-h-tap items-center gap-1.5 py-2.5 min-[380px]:gap-2 sm:py-3">
       <Link
         to={`/h/${householdId}/lists`}
-        className="icon-tile tile-accent shrink-0 transition-transform active:scale-95"
+        className="tap -ml-1.5 shrink-0 rounded-xl transition-transform active:scale-95"
         aria-label="All lists"
         title="All lists"
       >
-        <LayoutGrid className="h-[18px] w-[18px]" aria-hidden />
+        <span className="icon-tile tile-accent" aria-hidden>
+          <LayoutGrid className="h-[18px] w-[18px]" />
+        </span>
       </Link>
       <div className="ml-1 min-w-0 flex-1">
         <button
@@ -890,6 +892,11 @@ export default function ListScreen() {
         {/* ── Progress banner (main list) ────────────────────────────────── */}
         {!activeSublist && !filtering && scopedItems.length > 0 ? (
           <ProgressHero total={scopedItems.length} done={checkedInScope.length} />
+        ) : null}
+        {sublists.length > 0 ? (
+          <Tip id="tiles">
+            Tap <b>the grid</b> at the top left to see all your lists as tiles.
+          </Tip>
         ) : null}
         {!activeSublist && !filtering && canCheck && scopedItems.length > 0 ? (
           <Tip id="swipe">
