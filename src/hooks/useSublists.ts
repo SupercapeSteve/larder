@@ -13,7 +13,7 @@ import { useOutbox } from '@/hooks/useOutbox'
 import type { Item, Sublist, SublistItem } from '@/types/database'
 
 const SUBLIST_COLUMNS =
-  'id, list_id, name, emoji, note, sort_order, created_by, created_at, updated_at'
+  'id, list_id, name, emoji, note, template, sort_order, created_by, created_at, updated_at'
 const SUBLIST_LINK_COLUMNS = 'sublist_id, item_id, list_id, created_at'
 const ITEM_COLUMNS =
   'id, list_id, name, quantity, category, note, checked, added_by, checked_by, checked_at, source, sort_order, created_at, updated_at'
@@ -131,6 +131,8 @@ export type NewSublistInput = {
   name: string
   emoji?: string | null
   note?: string | null
+  /** Which template the list was made from (see lib/listTemplates.ts). */
+  template?: string | null
 }
 
 export type CreateSublistVariables = {
@@ -170,6 +172,7 @@ export function useCreateSublist(listId: string) {
         name: draft.name,
         emoji: draft.emoji ?? null,
         note: draft.note ?? null,
+        template: draft.template ?? null,
         sort_order: draft.sort_order,
         created_by: user?.id ?? null,
         created_at: now,
@@ -182,6 +185,7 @@ export function useCreateSublist(listId: string) {
         name: draft.name,
         emoji: draft.emoji ?? null,
         note: draft.note ?? null,
+        template: draft.template ?? null,
         sort_order: draft.sort_order,
       }
 
@@ -318,6 +322,7 @@ export function useCreateSublist(listId: string) {
         name: draft.name,
         emoji: draft.emoji ?? null,
         note: draft.note ?? null,
+        template: draft.template ?? null,
         sort_order: draft.sort_order,
         created_by: user?.id ?? null,
         created_at: now,
@@ -390,6 +395,7 @@ export function prepareSublistDraft(
     name,
     emoji: input.emoji?.trim() ? input.emoji.trim().slice(0, 8) : null,
     note: input.note?.trim() ? input.note.trim().slice(0, 200) : null,
+    template: input.template ?? null,
     sort_order: nextSublistSortOrder(client, listId),
   }
 }

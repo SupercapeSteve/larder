@@ -195,6 +195,7 @@ export type Database = {
           name: string
           emoji: string | null
           note: string | null
+          template: string | null
           sort_order: number
           created_by: string | null
           created_at: string
@@ -206,6 +207,7 @@ export type Database = {
           name: string
           emoji?: string | null
           note?: string | null
+          template?: string | null
           sort_order?: number
           created_by?: string | null
           created_at?: string
@@ -217,6 +219,7 @@ export type Database = {
           name?: string
           emoji?: string | null
           note?: string | null
+          template?: string | null
           sort_order?: number
           created_by?: string | null
           created_at?: string

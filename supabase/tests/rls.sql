@@ -618,6 +618,16 @@ begin
   values (lid_a, 'Taco Night', '🌮')
   returning id into sid_a;
 
+  -- A list made from a template keeps its kind; anything but a plain slug is refused.
+  update public.sublists set template = 'christmas' where id = sid_a;
+  if (select template from public.sublists where id = sid_a) <> 'christmas' then
+    raise exception 'FAIL: editor could not set a sublist template';
+  end if;
+  blocked := false;
+  begin update public.sublists set template = 'Bad Template!' where id = sid_a;
+  exception when check_violation then blocked := true; end;
+  if not blocked then raise exception 'FAIL: sublists.template accepted junk'; end if;
+
   insert into public.sublist_items (sublist_id, item_id, list_id)
   values (sid_a, iid_a, lid_a);
 
@@ -666,7 +676,7 @@ begin
   select count(*) into n from public.items where id = iid_a;
   if n <> 1 then raise exception 'FAIL: deleting a sublist deleted the main-list item'; end if;
 
-  raise notice 'PASS  sublists: isolated across households, read-only for viewers, safe on delete';
+  raise notice 'PASS  sublists: isolated across households, read-only for viewers, templates checked, safe on delete';
 end;
 $$;
 
