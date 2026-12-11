@@ -713,6 +713,93 @@ begin
 end;
 $$;
 
+-- ── Item photos: private, list-scoped storage ─────────────────────────────
+do $$
+declare
+  a uuid := '00000000-0000-4000-a000-00000000000a';
+  b uuid := '00000000-0000-4000-b000-00000000000b';
+  c uuid := '00000000-0000-4000-c000-00000000000c';
+  hid_a uuid; lid_a uuid; lid_b uuid; iid_a uuid; iid_b uuid;
+  photo_a text; n int; blocked boolean;
+begin
+  execute format('set local role %I',
+    coalesce(nullif(current_setting('larder.setup_role', true), ''), current_user));
+  perform set_config('request.jwt.claims', '', true);
+
+  select h.id into hid_a from public.households h where h.name = 'Alpha House';
+  select l.id into lid_a from public.lists l where l.household_id = hid_a and l.is_default;
+  select l.id into lid_b from public.lists l join public.households h on h.id = l.household_id
+   where h.name = 'Bravo House' and l.is_default;
+  select i.id into iid_a from public.items i where i.list_id = lid_a limit 1;
+  select i.id into iid_b from public.items i where i.list_id = lid_b limit 1;
+  photo_a := lid_a::text || '/' || iid_a::text || '_' || gen_random_uuid()::text || '.jpg';
+
+  if exists (select 1 from storage.buckets where id = 'item-photos' and public) then
+    raise exception 'FAIL: the item-photos bucket is public';
+  end if;
+
+  -- Alice (editor of Alpha) adds a photo and points her item at it.
+  set local role authenticated;
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  insert into storage.objects (bucket_id, name) values ('item-photos', photo_a);
+  select count(*) into n from storage.objects where bucket_id = 'item-photos' and name = photo_a;
+  if n <> 1 then raise exception 'FAIL: an editor could not read back their item photo'; end if;
+  update public.items set photo_path = photo_a where id = iid_a;
+
+  -- The pointer must stay inside the item's own folder.
+  blocked := false;
+  begin update public.items set photo_path = replace(photo_a, iid_a::text, iid_b::text) where id = iid_a;
+  exception when check_violation then blocked := true; end;
+  if not blocked then raise exception 'FAIL: items.photo_path pointed outside its own item'; end if;
+  blocked := false;
+  begin update public.items set photo_path = 'https://evil.example/x.jpg' where id = iid_a;
+  exception when check_violation then blocked := true; end;
+  if not blocked then raise exception 'FAIL: items.photo_path accepted a URL'; end if;
+
+  -- Alice cannot write into Bravo's list folder, and junk names are refused, not errors.
+  blocked := false;
+  begin insert into storage.objects (bucket_id, name)
+        values ('item-photos', lid_b::text || '/' || iid_b::text || '_' || gen_random_uuid()::text || '.jpg');
+  exception when insufficient_privilege then blocked := true; end;
+  if not blocked then raise exception 'FAIL: Alice wrote a photo into another household''s list'; end if;
+  blocked := false;
+  begin insert into storage.objects (bucket_id, name) values ('item-photos', 'nonsense/../x.jpg');
+  exception when insufficient_privilege then blocked := true; end;
+  if not blocked then raise exception 'FAIL: a malformed photo path was not refused by policy'; end if;
+
+  -- Bob (outsider) sees nothing.
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  select count(*) into n from storage.objects where bucket_id = 'item-photos' and name = photo_a;
+  if n <> 0 then raise exception 'FAIL: an outsider read another household''s item photo'; end if;
+
+  -- Cara (viewer in Alpha) can see it but cannot add one.
+  perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+  select count(*) into n from storage.objects where bucket_id = 'item-photos' and name = photo_a;
+  if n <> 1 then raise exception 'FAIL: a viewer could not see the household''s item photo'; end if;
+  blocked := false;
+  begin insert into storage.objects (bucket_id, name)
+        values ('item-photos', lid_a::text || '/' || iid_a::text || '_' || gen_random_uuid()::text || '.jpg');
+  exception when insufficient_privilege then blocked := true; end;
+  if not blocked then raise exception 'FAIL: a viewer added an item photo'; end if;
+
+  -- anon sees nothing either.
+  set local role anon;
+  perform set_config('request.jwt.claims', '', true);
+  blocked := false;
+  begin
+    select count(*) into n from storage.objects where bucket_id = 'item-photos';
+    if n <> 0 then raise exception 'FAIL: anon read % item photos', n; end if;
+  exception when insufficient_privilege then blocked := true; end;
+
+  -- Avatars still read for members.
+  set local role authenticated;
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  perform 1 from storage.objects where bucket_id = 'avatars' limit 1;
+
+  raise notice 'PASS  item photos: private, list-scoped, editors only, pointer pinned to its item';
+end;
+$$;
+
 -- ── Structural invariants ──────────────────────────────────────────────────
 do $$
 declare
