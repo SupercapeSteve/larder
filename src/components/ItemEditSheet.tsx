@@ -3,7 +3,7 @@ import { Check, Plus, Trash2, X } from 'lucide-react'
 import { TextField } from '@/components/ui'
 import { useScrollLock } from '@/hooks/useScrollLock'
 import { SheetGrabber, useSheet } from '@/components/sheet'
-import { CATEGORIES, CATEGORY_EMOJI, toCategory } from '@/lib/categories'
+import { CATEGORY_EMOJI, GROCERY_CATEGORIES, SHOPPING_CATEGORIES, toCategory } from '@/lib/categories'
 import { DEFAULT_SUBLIST_EMOJI } from '@/lib/sublists'
 import type { Item, Sublist } from '@/types/database'
 import type { ItemEdits } from '@/hooks/useItems'
@@ -153,7 +153,7 @@ export function ItemEditSheet({
                 htmlFor="edit-category"
                 className="block text-sm font-medium text-larder-800 dark:text-larder-200"
               >
-                Aisle
+                Aisle or department
               </label>
               <select
                 id="edit-category"
@@ -161,11 +161,20 @@ export function ItemEditSheet({
                 onChange={(e) => setCategory(e.target.value)}
                 className="field"
               >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {CATEGORY_EMOJI[c]} {c}
-                  </option>
-                ))}
+                <optgroup label="Groceries">
+                  {GROCERY_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {CATEGORY_EMOJI[c]} {c}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Other shopping">
+                  {SHOPPING_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {CATEGORY_EMOJI[c]} {c}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </div>
           </div>

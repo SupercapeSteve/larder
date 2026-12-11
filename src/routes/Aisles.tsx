@@ -17,6 +17,8 @@ import {
 import { useRealtimeProfiles } from '@/hooks/useRealtimeProfiles'
 import {
   CATEGORIES,
+  GROCERY_CATEGORIES,
+  SHOPPING_CATEGORIES,
   CATEGORY_DESCRIPTION,
   CATEGORY_EMOJI,
   CATEGORY_ORDER,
@@ -291,8 +293,11 @@ export default function Aisles() {
               <span>Larder will remember this for next time.</span>
             </p>
 
-            <div className="mt-4 grid grid-cols-1 gap-2 min-[300px]:grid-cols-2 sm:grid-cols-3">
-              {CATEGORIES.map((category) => {
+            {([['Groceries', GROCERY_CATEGORIES], ['Other shopping', SHOPPING_CATEGORIES]] as const).map(([title, group]) => (
+            <div key={title}>
+            <p className="mb-2 mt-4 text-[11px] font-semibold uppercase tracking-widest text-larder-500">{title}</p>
+            <div className="grid grid-cols-1 gap-2 min-[300px]:grid-cols-2 sm:grid-cols-3">
+              {group.map((category) => {
                 const current = toCategory(moving.category) === category
                 return (
                   <button
@@ -311,6 +316,8 @@ export default function Aisles() {
                 )
               })}
             </div>
+            </div>
+            ))}
           </div>
         </div>
       ) : null}

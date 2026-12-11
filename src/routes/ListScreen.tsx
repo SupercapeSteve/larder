@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, Fragment } from 'react'
 import { animateList, pauseListMotion } from '@/lib/listMotion'
 import { useParams } from 'react-router-dom'
 import { Link } from '@/components/Link'
@@ -62,6 +62,7 @@ import {
   CATEGORY_DESCRIPTION,
   CATEGORY_EMOJI,
   CATEGORY_ORDER,
+  isGrocery,
   toCategory,
   type Category,
 } from '@/lib/categories'
@@ -71,10 +72,12 @@ import { LAST_HOUSEHOLD_KEY, writeLocal } from '@/lib/storage'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Item, Sublist } from '@/types/database'
 
-type QuickView = 'all' | 'mine' | 'siri' | 'today'
+type QuickView = 'all' | 'groceries' | 'shopping' | 'mine' | 'siri' | 'today'
 
 const QUICK_VIEWS: ReadonlyArray<{ id: QuickView; label: string }> = [
   { id: 'all', label: 'Everything' },
+  { id: 'groceries', label: '🥬 Groceries' },
+  { id: 'shopping', label: '🛍️ Other shopping' },
   { id: 'mine', label: 'Added by me' },
   { id: 'today', label: 'New today' },
   { id: 'siri', label: 'From Siri' },
@@ -205,6 +208,8 @@ export default function ListScreen() {
     const myId = user?.id ?? null
     return {
       all: scopedItems.length,
+      groceries: scopedItems.filter((i) => isGrocery(toCategory(i.category))).length,
+      shopping: scopedItems.filter((i) => !isGrocery(toCategory(i.category))).length,
       mine: myId ? scopedItems.filter((i) => i.added_by === myId).length : 0,
       siri: scopedItems.filter((i) => i.source === 'siri').length,
       today: scopedItems.filter((i) => Date.parse(i.created_at) >= dayAgo).length,
@@ -214,7 +219,11 @@ export default function ListScreen() {
   const items = useMemo(() => {
     const dayAgo = Date.now() - 24 * 60 * 60 * 1000
     const inView = scopedItems.filter((i) =>
-      view === 'mine'
+      view === 'groceries'
+        ? isGrocery(toCategory(i.category))
+        : view === 'shopping'
+          ? !isGrocery(toCategory(i.category))
+          : view === 'mine'
         ? i.added_by === (user?.id ?? null)
         : view === 'siri'
           ? i.source === 'siri'
@@ -788,7 +797,13 @@ export default function ListScreen() {
             aria-label="Quick filters"
             className="scroll-x-pills -mx-1 flex items-center gap-1.5 px-1 py-0.5"
           >
-            {QUICK_VIEWS.filter((v) => v.id === 'all' || viewCounts[v.id] > 0 || view === v.id).map((v) => {
+            {QUICK_VIEWS.filter((v) =>
+              v.id === 'all' || view === v.id
+                ? true
+                : v.id === 'groceries' || v.id === 'shopping'
+                  ? viewCounts.groceries > 0 && viewCounts.shopping > 0
+                  : viewCounts[v.id] > 0,
+            ).map((v) => {
               const selected = view === v.id
               return (
                 <button
@@ -1032,11 +1047,23 @@ export default function ListScreen() {
                   : 'space-y-4'
               }
             >
-              {groups.map(([category, categoryItems]) => {
+              {groups.map(([category, categoryItems], index) => {
                 const isCollapsed = collapsed.has(category)
+                // Groceries come first; a quiet divider marks where the rest of
+                // the shopping (electronics, clothes, gifts…) begins.
+                const startsShopping =
+                  index > 0 &&
+                  !isGrocery(toCategory(category)) &&
+                  isGrocery(toCategory(groups[index - 1][0]))
                 return (
+                  <Fragment key={category}>
+                  {startsShopping ? (
+                    <div className="flex items-center gap-3 px-1 pt-2 lg:mb-4 lg:[column-span:all]" role="separator">
+                      <span className="text-[11px] font-semibold uppercase tracking-widest text-larder-500">Other shopping</span>
+                      <span className="h-px flex-1 bg-larder-200 dark:bg-larder-800" />
+                    </div>
+                  ) : null}
                   <section
-                    key={category}
                     aria-labelledby={`cat-${category}`}
                     className={multiColumnAisles ? 'lg:mb-4 lg:break-inside-avoid' : undefined}
                   >
@@ -1097,6 +1124,7 @@ export default function ListScreen() {
                       </div>
                     </div>
                   </section>
+                  </Fragment>
                 )
               })}
             </div>

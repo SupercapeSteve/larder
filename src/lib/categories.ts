@@ -12,12 +12,19 @@
 import {
   CATEGORIES,
   DEFAULT_CATEGORY,
+  GROCERY_CATEGORIES,
+  isGrocery,
   classify,
   tokenize,
   type Category,
 } from '../../supabase/functions/_shared/catalog.ts'
 
-export { CATEGORIES, DEFAULT_CATEGORY, type Category }
+export { CATEGORIES, DEFAULT_CATEGORY, GROCERY_CATEGORIES, isGrocery, type Category }
+
+/** Everything that isn't a grocery aisle, in display order. */
+export const SHOPPING_CATEGORIES: readonly Category[] = CATEGORIES.filter(
+  (c) => !GROCERY_CATEGORIES.includes(c),
+)
 
 /** Display order down the screen — roughly the order you walk a shop. */
 export const CATEGORY_ORDER: Record<Category, number> = {
@@ -36,7 +43,20 @@ export const CATEGORY_ORDER: Record<Category, number> = {
   Baby: 12,
   Pets: 13,
   Household: 14,
-  Other: 15,
+  Beauty: 15,
+  'Home & Kitchen': 16,
+  Electronics: 17,
+  'Office & School': 18,
+  Clothing: 19,
+  Jewellery: 20,
+  'Toys & Games': 21,
+  'Books & Media': 22,
+  'Party & Gifts': 23,
+  'Sports & Outdoors': 24,
+  Garden: 25,
+  Hardware: 26,
+  Auto: 27,
+  Other: 28,
 }
 
 export const CATEGORY_EMOJI: Record<Category, string> = {
@@ -55,6 +75,19 @@ export const CATEGORY_EMOJI: Record<Category, string> = {
   Baby: '🍼',
   Pets: '🐾',
   Household: '🧼',
+  Beauty: '💄',
+  'Home & Kitchen': '🍳',
+  Electronics: '🎧',
+  'Office & School': '✏️',
+  Clothing: '👕',
+  Jewellery: '💍',
+  'Toys & Games': '🧸',
+  'Books & Media': '📚',
+  'Party & Gifts': '🎁',
+  'Sports & Outdoors': '⛺',
+  Garden: '🌱',
+  Hardware: '🔧',
+  Auto: '🚗',
   Other: '🛒',
 }
 
@@ -75,6 +108,19 @@ export const CATEGORY_DESCRIPTION: Record<Category, string> = {
   Baby: 'Baby and infant',
   Pets: 'Pet supplies',
   Household: 'Household and cleaning',
+  Beauty: 'Makeup, skincare and fragrance',
+  'Home & Kitchen': 'Kitchenware, bedding, decor and appliances',
+  Electronics: 'Phones, computers, chargers and gadgets',
+  'Office & School': 'Stationery, school and office supplies',
+  Clothing: 'Clothes and shoes',
+  Jewellery: 'Jewellery, watches and accessories',
+  'Toys & Games': 'Toys, games and puzzles',
+  'Books & Media': 'Books, magazines and music',
+  'Party & Gifts': 'Gifts, cards, wrapping and party supplies',
+  'Sports & Outdoors': 'Sport, fitness and camping',
+  Garden: 'Plants, soil and garden tools',
+  Hardware: 'Tools, DIY and building supplies',
+  Auto: 'Car care and parts',
   Other: 'Everything else',
 }
 

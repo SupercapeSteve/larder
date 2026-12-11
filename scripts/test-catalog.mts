@@ -17,9 +17,31 @@ const cases: Array<[string, string]> = [
   ['cat litter','Pets'],['vitamin c','Health'],['dishwasher tablets','Household'],['jalapeños','Produce'],
   ['crème fraîche','Dairy'],['bell peppers','Produce'],['black pepper','Pantry'],['tea bags','Drinks'],
   ['oat milk','Dairy'],['rolled oats','Pantry'],['pizza','Frozen'],['pizza base','Bakery'],['widget','Other'],
+  // General shopping, and the grocery words that must not be pulled into it.
+  ['apple','Produce'],['apple watch','Electronics'],['mouse','Electronics'],['mouse trap','Household'],
+  ['tablets','Health'],['iron tablets','Health'],['ipad','Electronics'],['chips','Snacks'],['rings','Jewellery'],
+  ['onion rings','Frozen'],['burger rings','Snacks'],['squid rings','Seafood'],['earrings','Jewellery'],
+  ['necklace','Jewellery'],['watch','Jewellery'],['notebook','Office & School'],['notebooks','Office & School'],
+  ['laptop','Electronics'],['laptp','Electronics'],['pens','Office & School'],['pencils','Office & School'],
+  ['printer ink','Electronics'],['airpods','Electronics'],['phone charger','Electronics'],['stapler','Office & School'],
+  ['glue sticks','Office & School'],['sticky tape','Office & School'],['A4 paper','Office & School'],
+  ['birthday card','Party & Gifts'],['wrapping paper','Party & Gifts'],['balloons','Party & Gifts'],
+  ['baking paper','Household'],['rice paper','Pantry'],['socks','Clothing'],['shoes','Clothing'],
+  ['running shoes','Clothing'],['rubber gloves','Household'],['gloves','Clothing'],['hoodie','Clothing'],
+  ['hair ties','Health'],['frying pan','Home & Kitchen'],['pancake mix','Pantry'],['kettle chips','Snacks'],
+  ['kettle','Home & Kitchen'],['tea towel','Home & Kitchen'],['puff pastry sheets','Frozen'],
+  ['lasagne sheets','Pantry'],['bed sheets','Home & Kitchen'],['batteries','Household'],['light bulbs','Household'],
+  ['lego','Toys & Games'],['board game','Toys & Games'],['book','Books & Media'],['cookbook','Books & Media'],
+  ['tent','Sports & Outdoors'],['potting mix','Garden'],['hose','Garden'],['pot plant','Garden'],
+  ['drill bits','Hardware'],['screws','Hardware'],['nails','Hardware'],['nail polish','Beauty'],
+  ['makeup','Beauty'],['perfume','Beauty'],['shampoo','Health'],['motor oil','Auto'],['wiper blades','Auto'],
+  ['ice pack','Sports & Outdoors'],['ice','Frozen'],['cooler','Alcohol'],['cooler box','Sports & Outdoors'],
+  ['mint','Produce'],['pepper','Produce'],['block of cheese','Dairy'],['cheese block','Dairy'],
+  ['chocolate block','Snacks'],['yoghurt pots','Dairy'],['bow tie pasta','Pantry'],['coffee','Drinks'],
+  ['sesame seeds','Pantry'],['seeds','Garden'],['bbq sauce','Pantry'],['hand wash refill','Health'],
 ]
 let fail = 0
 for (const [name, want] of cases) { const got = classify(name); if (got !== want) { fail++; console.log('FAIL', name, '->', got, 'want', want) } }
 console.log(`${cases.length - fail}/${cases.length} pass`)
 for (const t of ['milk, eggs and two loaves of bread','salt and vinegar chips and mac and cheese','bananas & apples plus yoghurt','milk\neggs']) console.log(JSON.stringify(splitItems(t)))
-for (const t of ['can you add milk and eggs to the shopping list please','Add bread to Larder','we need toilet paper','we\'re out of coffee','Milk.','put 2 avocados on the list thanks']) console.log(JSON.stringify(stripRequest(t)))
+for (const t of ['can you add milk and eggs to the shopping list please','Add bread to Larder','we need toilet paper','we\'re out of coffee','Milk.','put 2 avocados on the list thanks','add a stapler to the office supplies list','add wrapping paper to our christmas list please']) console.log(JSON.stringify(stripRequest(t)))

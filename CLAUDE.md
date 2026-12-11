@@ -123,3 +123,11 @@ Corrections to the Carbon handoff above, checked against the code and production
 - **Tips:** `<Tip id>` from `components/Tip.tsx`, dismissed for good per device (`larder.tip.<id>`).
 - **Drags (v1.6.1):** row swipes (`ItemRow` `paint()`) and sheet drags (`useSheet` grabber) write `transform` straight to the element in `requestAnimationFrame`; never put per-move drag positions in React state.
 - **Bottom strip, root cause (v1.6.2):** a `position: fixed` `<html>`/`<body>` is held to the small viewport (812 of 874pt) in an installed iPhone app. `html, body` are now static with `overflow: hidden`, and `#root` (still fixed) is sized from `innerHeight`. Never make `html`/`body` fixed again. Confirmed on device (iPhone 17 Pro, iOS 18.7): app height 874, keyboard OK; the temporary `/screen-check` page was removed.
+
+## Claude — 2026-12-10 (v1.7.0, release 1 of 5: "More than groceries")
+
+Approved plan: (1) departments + catalog, (2) real lists + tile grid + templates + household switcher + "open to" setting, (3) item price/for-who/store/link + list budget + household currency, (4) item photos, (5) private lists (drop if it can't be leak-free and simple). One deploy each, migrations additive and shipped before the client.
+
+- **Departments:** 13 non-food categories appended to `CATEGORIES` (names are stored in `items.category`, never rename). `GROCERY_CATEGORIES` / `isGrocery` split the list; `SHOPPING_CATEGORIES` in `lib/categories.ts`. The list shows an "Other shopping" divider and Groceries / Other shopping quick views.
+- **Catalog:** first writer wins per phrase, and the longest, then the latest, match wins. Container words that follow a food ("cheese block", "yoghurt pot", "squid rings") must lose to the food, so they get a grocery phrase or aren't listed alone. `npm run test:catalog` has the collision cases (153).
+- **Siri:** `stripRequest` also strips "to the <up to 3 words> list". The `siri` function must be redeployed whenever `catalog.ts` changes.

@@ -27,6 +27,18 @@ export const highlightImportance = (h: Highlight): Importance => (typeof h === '
 
 export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: '1.7.0',
+    date: 'December 2026',
+    title: 'More than groceries',
+    summary: 'Larder now knows electronics, clothes, gifts, stationery and much more.',
+    highlights: [
+      { text: 'More than groceries: 13 new departments, from Electronics, Clothing and Jewellery to Office & School, Party & Gifts, Garden and Hardware.', importance: 3 },
+      { text: 'Larder recognises hundreds of non-food items. "AirPods", "printer ink" and "earrings" each land in the right place, and groceries stay put.', importance: 2 },
+      { text: 'Your list keeps groceries first, then a divider, then everything else. New "Groceries" and "Other shopping" filters show just one side.', importance: 2 },
+      { text: 'Search understands the new departments too: try "school", "tech", "gifts" or "garden".', importance: 1 },
+    ],
+  },
+  {
     version: '1.6.4',
     date: 'December 2026',
     title: 'Siri setup help',

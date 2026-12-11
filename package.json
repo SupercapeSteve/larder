@@ -1,7 +1,7 @@
 {
   "name": "larder",
   "private": true,
-  "version": "1.6.4",
+  "version": "1.7.0",
   "type": "module",
   "description": "Realtime household grocery list — installable PWA with Siri support",
   "scripts": {
