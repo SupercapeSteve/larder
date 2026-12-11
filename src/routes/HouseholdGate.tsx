@@ -2,6 +2,8 @@ import { Navigate } from 'react-router-dom'
 import { FullPageSpinner } from '@/components/ui'
 import { useHouseholds } from '@/hooks/useHouseholds'
 import { LAST_HOUSEHOLD_KEY, readLocal } from '@/lib/storage'
+import { householdHome } from '@/lib/lastList'
+import { usePreferences } from '@/hooks/usePreferences'
 import { ErrorState } from '@/components/ErrorState'
 
 /**
@@ -12,6 +14,7 @@ import { ErrorState } from '@/components/ErrorState'
  */
 export default function HouseholdGate() {
   const { data, isPending, isError, error, refetch } = useHouseholds()
+  const { preferences } = usePreferences()
 
   if (isPending) return <FullPageSpinner label="Finding your household" />
 
@@ -30,10 +33,12 @@ export default function HouseholdGate() {
 
   const remembered = readLocal(LAST_HOUSEHOLD_KEY)
   if (remembered && households.some((h) => h.id === remembered)) {
-    return <Navigate to={`/h/${remembered}`} replace />
+    return <Navigate to={householdHome(remembered, preferences.openOnLists)} replace />
   }
 
-  if (households.length === 1) return <Navigate to={`/h/${households[0].id}`} replace />
+  if (households.length === 1) {
+    return <Navigate to={householdHome(households[0].id, preferences.openOnLists)} replace />
+  }
 
   return <Navigate to="/households" replace />
 }

@@ -12,7 +12,26 @@ import { Tip } from '@/components/Tip'
 import { ConnectionIndicator } from '@/components/ConnectionIndicator'
 import { ItemRow } from '@/components/ItemRow'
 import { animateList } from '@/lib/listMotion'
-import type { Item } from '@/types/database'
+import type { Item, Sublist } from '@/types/database'
+import { AddTile, Tile, TileGrid, progressLabel } from '@/components/ListTiles'
+import { TemplatePicker } from '@/components/TemplatePicker'
+import { HouseholdTiles } from '@/components/HouseholdSwitcher'
+import { SublistSheet } from '@/components/SublistSheet'
+import { templateFor, toneFor, type ListTemplate } from '@/lib/listTemplates'
+import type { HouseholdSummary } from '@/hooks/useHouseholds'
+
+const LISTS = [
+  { name: 'Taco night', emoji: '🌮', template: 'recipe', total: 6, done: 2 },
+  { name: 'Christmas', emoji: '🎄', template: 'christmas', total: 14, done: 5 },
+  { name: 'Back to school', emoji: '🎒', template: 'back-to-school', total: 9, done: 9 },
+  { name: 'Mia’s 7th birthday party with a much longer name', emoji: '🎂', template: 'birthday', total: 0, done: 0 },
+  { name: 'Office supplies', emoji: '🖇️', template: 'office', total: 4, done: 1 },
+]
+const HOUSEHOLDS = [
+  { id: 'a1b2c3', name: 'Mayerhofer Home', role: 'owner', memberCount: 4 },
+  { id: 'z9y8x7', name: 'Beach house', role: 'member', memberCount: 2 },
+  { id: 'q5w6e7', name: 'Office kitchen', role: 'viewer', memberCount: 11 },
+] as unknown as HouseholdSummary[]
 
 const now = new Date().toISOString()
 const fake = (name: string, i: number) =>
@@ -21,7 +40,8 @@ const fake = (name: string, i: number) =>
 
 /** DEV-only harness for screen and sheet motion. Not routed in production. */
 export default function DevMotion() {
-  const [sheet, setSheet] = useState<'confirm' | 'role' | 'staples' | null>(null)
+  const [sheet, setSheet] = useState<'confirm' | 'role' | 'staples' | 'templates' | null>(null)
+  const [template, setTemplate] = useState<ListTemplate | null>(null)
   const [skeleton, setSkeleton] = useState(false)
   const close = () => setSheet(null)
   const [items, setItems] = useState(() => ['Apples', 'Bananas', 'Carrots', 'Dates', 'Eggplant'].map(fake))
@@ -35,6 +55,17 @@ export default function DevMotion() {
     <AppShell header={<h1 className="py-3 text-lg font-semibold">Motion harness</h1>}>
       <div className="space-y-6 py-4">
         <div className="flex gap-2"><ConnectionIndicator status="connected" /><ConnectionIndicator status="offline" /></div>
+        <div id="dev-tiles">
+          <TileGrid label="Your lists">
+            <Tile wide tone="tile-accent" emoji="🛒" title="Everything" meta={`${progressLabel(33, 17)} · every list in one shop`} progress={{ total: 33, done: 17 }} onClick={() => {}} />
+            {LISTS.map((l) => (
+              <Tile key={l.name} tone={toneFor(l.template)} emoji={l.emoji ?? templateFor(l.template)?.emoji ?? '📝'} title={l.name}
+                meta={progressLabel(l.total, l.done)} progress={{ total: l.total, done: l.done }} onClick={() => {}} />
+            ))}
+            <AddTile label="New list" onClick={() => setSheet('templates')} />
+          </TileGrid>
+        </div>
+        <div id="dev-households"><HouseholdTiles households={HOUSEHOLDS} currentId="a1b2c3" /></div>
         <ProgressHero total={items.length} done={items.filter((i) => i.checked).length} />
         <Tip id="dev-demo">Swipe a row <b>right</b> to tick it off, <b>left</b> to delete.</Tip>
         <EmptyState canEdit suggestions={[]} onQuickAdd={() => {}} onCreateSublist={() => {}} />
@@ -46,6 +77,7 @@ export default function DevMotion() {
         <SettingsSection title="Invite code" description="Read it out or send it over."><div className="p-4">CXT7NJ</div></SettingsSection>
       </div>
       <div className="flex flex-col gap-2 py-4">
+        <button className="btn-primary" onClick={() => setSheet('templates')}>Template picker</button>
         <button className="btn-primary" onClick={() => setSheet('confirm')}>Confirm dialog</button>
         <button className="btn-primary" onClick={() => setSheet('role')}>Role sheet</button>
         <button className="btn-primary" onClick={() => setSheet('staples')}>Staples sheet</button>
@@ -55,6 +87,9 @@ export default function DevMotion() {
       <ul ref={animateList} id="dev-open" className="card divide-y overflow-hidden">{items.filter((i) => !i.checked).map(row)}</ul>
       <ul ref={animateList} id="dev-done" className="card mt-3 divide-y overflow-hidden opacity-75">{items.filter((i) => i.checked).map(row)}</ul>
       <ConfirmDialog open={sheet === 'confirm'} title="Delete it?" body="This can't be undone." confirmLabel="Delete" tone="danger" onConfirm={close} onCancel={close} />
+      <TemplatePicker open={sheet === 'templates'} onClose={close} onPick={(t) => setTemplate(t)} />
+      <SublistSheet open={template !== null} sublist={null as Sublist | null} template={template} allItems={items}
+        linkedItemIds={new Set()} onSave={() => {}} onClose={() => setTemplate(null)} />
       <RoleSheet open={sheet === 'role'} personName="Sam" current="member" actorRole="owner" onSelect={close} onClose={close} />
       <StaplesSheet
         open={sheet === 'staples'}

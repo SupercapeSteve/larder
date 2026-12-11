@@ -23,7 +23,7 @@
  */
 
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2'
-import { classify, splitItems, stripRequest, tokenize } from '../_shared/catalog.ts'
+import { classify, matchListName, requestedList, splitItems, stripRequest, tokenize } from '../_shared/catalog.ts'
 
 /* ── Types ────────────────────────────────────────────────────────────────── */
 
@@ -197,10 +197,18 @@ async function handleAdd(
     return speak('I didn’t catch that. Try again with what you need.', {}, false)
   }
 
-  const [{ data: existingRows, error: existingError }, { data: ruleRows }] = await Promise.all([
+  // "…to the Christmas list": everything still goes on the main list, and is
+  // also put on that list. A list is never created by voice.
+  const spokenList = requestedList(text ?? '')
+
+  const [{ data: existingRows, error: existingError }, { data: ruleRows }, { data: listRows }] = await Promise.all([
     db.from('items').select('id, name, quantity, category, checked').eq('list_id', token.list_id),
     db.from('category_rules').select('keyword, category').eq('household_id', householdId),
+    spokenList
+      ? db.from('sublists').select('id, name').eq('list_id', token.list_id)
+      : Promise.resolve({ data: [] as Array<{ id: string; name: string }> }),
   ])
+  const target = spokenList ? matchListName(spokenList, (listRows ?? []) as Array<{ id: string; name: string }>) : null
   if (existingError) {
     console.error('siri/add could not read the list', existingError)
     return speak('I couldn’t reach your list just now. Try again in a moment.', {}, false)
@@ -213,23 +221,24 @@ async function handleAdd(
   // Already on the list and not ticked: leave it. Ticked off earlier: put it
   // back rather than adding a second row. Said twice in one breath: once.
   const seen = new Set<string>()
-  const toInsert: typeof drafts = []
+  const toInsert: Array<(typeof drafts)[number] & { id: string }> = []
   const toRestore: ItemRow[] = []
-  const alreadyThere: string[] = []
+  const alreadyThere: ItemRow[] = []
   for (const draft of drafts) {
     const key = itemKey(draft.name)
     if (seen.has(key)) continue
     seen.add(key)
     const match = existing.get(key)
-    if (!match) toInsert.push(draft)
+    if (!match) toInsert.push({ ...draft, id: crypto.randomUUID() })
     else if (match.checked) toRestore.push(match)
-    else alreadyThere.push(match.name)
+    else alreadyThere.push(match)
   }
 
   const base = Date.now()
   if (toInsert.length > 0) {
     const { error } = await db.from('items').insert(
       toInsert.map((draft, index) => ({
+        id: draft.id,
         list_id: token.list_id,
         name: draft.name,
         quantity: draft.quantity,
@@ -259,17 +268,42 @@ async function handleAdd(
   }
 
   const added = [...toInsert.map(spokenItem), ...toRestore.map((item) => item.name)]
+
+  if (target) {
+    // Things already on the main list still go on the named list.
+    const ids = [...toInsert.map((d) => d.id), ...toRestore.map((i) => i.id), ...alreadyThere.map((i) => i.id)]
+    const { error } = await db
+      .from('sublist_items')
+      .upsert(
+        ids.map((item_id) => ({ sublist_id: target.id, item_id, list_id: token.list_id })),
+        { onConflict: 'sublist_id,item_id', ignoreDuplicates: true },
+      )
+    if (error) {
+      console.error('siri/add could not link items to the named list', error)
+      const what = added.length > 0 ? `Added ${listToSentence(added)} to your list, but` : 'I'
+      return speak(`${what} couldn’t put ${plural(ids.length, 'it', 'them')} on ${target.name}.`, { added: added.length }, added.length > 0)
+    }
+    const all = [...added, ...alreadyThere.map((item) => item.name)]
+    return speak(`Added ${listToSentence(all)} to ${target.name}.`, {
+      added: added.length,
+      list: target.name,
+    }, true)
+  }
+
   const parts: string[] = []
   if (added.length > 0) parts.push(`Added ${listToSentence(added)}.`)
   if (alreadyThere.length > 0) {
     parts.push(
-      `${listToSentence(alreadyThere)} ${plural(alreadyThere.length, 'was', 'were')} already on the list.`,
+      `${listToSentence(alreadyThere.map((item) => item.name))} ${plural(alreadyThere.length, 'was', 'were')} already on the list.`,
     )
+  }
+  if (spokenList && added.length > 0) {
+    parts.push(`I couldn’t find a list called ${spokenList}, so ${plural(added.length, 'it’s', 'they’re')} on the main list.`)
   }
 
   return speak(parts.join(' '), {
     added: added.length,
-    already: alreadyThere,
+    already: alreadyThere.map((item) => item.name),
   }, added.length > 0)
 }
 

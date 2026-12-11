@@ -338,6 +338,7 @@ const CATALOG: Record<Exclude<Category, 'Other'>, readonly string[]> = {
     'seltzer', 'hard seltzer', 'rtd', 'premix', 'cooler', 'booze', 'alcohol', 'cooking wine',
   ],
   Health: [
+    'toiletry bag', 'toiletries bag',
     'shampoo', 'conditioner', 'body wash', 'shower gel', 'soap', 'hand soap', 'hand wash',
     'deodorant', 'antiperspirant', 'razor', 'razor blade', 'shaving cream', 'shaving gel',
     'aftershave', 'sunscreen', 'sunblock', 'moisturiser', 'moisturizer', 'lotion',
@@ -356,6 +357,8 @@ const CATALOG: Record<Exclude<Category, 'Other'>, readonly string[]> = {
     'dry shampoo', 'tweezers', 'nappy cream',
   ],
   Baby: [
+    'onesie', 'onesies', 'swaddle', 'muslin', 'muslin cloth', 'bib', 'pram', 'stroller', 'car seat', 'baby car seat',
+    'bassinet', 'baby bath',
     'nappy', 'nappies', 'diaper', 'pull up', 'huggies', 'pampers', 'baby wipe', 'wet wipe',
     'formula', 'baby formula', 'infant formula', 'baby food', 'baby pouch', 'puree pouch',
     'baby cereal', 'rusk', 'teething', 'teething gel', 'dummy', 'pacifier', 'bottle teat',
@@ -371,6 +374,8 @@ const CATALOG: Record<Exclude<Category, 'Other'>, readonly string[]> = {
     'flea treatment', 'worming', 'wormer', 'pet', 'dog', 'cat', 'dog toy', 'cat toy',
   ],
   Household: [
+    'bubble wrap', 'moving box', 'packing box', 'cardboard box', 'storage box', 'cleaning spray',
+    'surface spray', 'multipurpose spray', 'spray and wipe',
     'toilet paper', 'toilet roll', 'loo roll', 'paper towel', 'kitchen roll', 'kitchen towel',
     'napkin', 'serviette', 'laundry powder', 'laundry liquid', 'laundry detergent',
     'washing powder', 'washing liquid', 'detergent', 'fabric softener', 'softener',
@@ -439,7 +444,7 @@ const CATALOG: Record<Exclude<Category, 'Other'>, readonly string[]> = {
     'sd card', 'micro sd', 'memory card', 'hard drive', 'external hard drive', 'ssd',
     'laptop', 'macbook', 'chromebook', 'computer', 'pc', 'desktop computer', 'monitor',
     'keyboard', 'mouse', 'wireless mouse', 'computer mouse', 'mouse pad', 'mousepad', 'webcam',
-    'printer', 'printer ink', 'ink cartridge', 'toner cartridge', 'printer paper', 'router',
+    'printer', 'printer ink', 'ink cartridge', 'toner cartridge', 'router',
     'modem', 'wifi extender', 'ipad', 'tablet computer', 'android tablet', 'kindle',
     'e reader', 'apple watch', 'smart watch', 'smartwatch', 'fitbit', 'fitness tracker',
     'airpods', 'airpod', 'earbud', 'headphone', 'earphone', 'headset', 'speaker',
@@ -465,12 +470,13 @@ const CATALOG: Record<Exclude<Category, 'Other'>, readonly string[]> = {
     'compass', 'set square', 'geometry set', 'whiteboard', 'cork board', 'pin board',
     'drawing pin', 'thumbtack', 'push pin', 'label', 'label maker', 'diary', 'planner',
     'calendar', 'journal', 'sketchbook', 'sketch pad', 'art paper', 'cardboard', 'cardstock',
-    'paint brush', 'watercolour', 'watercolor', 'poster paint', 'school bag', 'schoolbag',
-    'backpack', 'book bag', 'school uniform', 'school shoe', 'stationery', 'office supplies',
+    'paint brush', 'watercolour', 'watercolor', 'poster paint', 'school bag', 'schoolbag', 'printer paper', 'copy paper', 'book covering', 'contact paper',
+    'backpack', 'book bag', 'stationery', 'office supplies',
     'school supplies', 'desk organiser', 'filing cabinet', 'shredder', 'laminator',
     'laminating pouch',
   ],
   Clothing: [
+    'school uniform', 'school shoe', 'school jumper', 'school hat',
     'shirt', 't shirt', 'tshirt', 'tee', 'top', 'tank top', 'singlet', 'blouse', 'polo',
     'polo shirt', 'jumper', 'sweater', 'sweatshirt', 'hoodie', 'cardigan', 'jacket', 'coat',
     'raincoat', 'rain jacket', 'puffer', 'puffer jacket', 'vest', 'blazer', 'suit', 'dress',
@@ -513,6 +519,7 @@ const CATALOG: Record<Exclude<Category, 'Other'>, readonly string[]> = {
     'bookmark', 'reading light', 'book light',
   ],
   'Party & Gifts': [
+    'stocking filler', 'stocking stuffer',
     'gift', 'present', 'gift wrap', 'wrapping paper', 'gift bag', 'gift box', 'gift tag',
     'ribbon', 'bow', 'card', 'birthday card', 'greeting card', 'christmas card',
     'thank you card', 'anniversary card', 'gift card', 'voucher', 'gift voucher',
@@ -740,6 +747,51 @@ export function splitItems(raw: string): string[] {
     .split(/\r?\n|,|;|\s+and\s+|\s*&\s*|\s+plus\s+|\s+also\s+|\s+then\s+|\s+as well as\s+/i)
     .map((part) => part.replace(new RegExp(JOIN_MARK, 'g'), ' ').replace(/\s+/g, ' ').trim())
     .filter((part) => part.length > 0)
+}
+
+/** Names that mean the household's main list rather than one of its lists. */
+const MAIN_LIST_WORDS = new Set(['shopping', 'grocery', 'groceries', 'main', 'larder', 'normal', 'usual', 'big'])
+
+/**
+ * The list someone asked for by name: "add a stapler to the office list" →
+ * "office". Null when they named no list, or the main one ("to the shopping
+ * list", "to my list").
+ */
+export function requestedList(raw: string): string | null {
+  const text = raw
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/(?:[\s,]+(?:please|thanks|thank you|cheers))+[.!?\s]*$/i, '')
+    .replace(/[.!?]+$/, '')
+  const found = /\s(?:to|on|onto|in|into)\s+(?:the|my|our)\s+((?:[\p{L}\p{N}'&-]+\s+){1,3})list$/iu.exec(text)
+  if (!found) return null
+  const name = found[1].trim()
+  const words = tokenize(name)
+  if (words.length === 0 || words.every((w) => MAIN_LIST_WORDS.has(w))) return null
+  return name
+}
+
+/**
+ * Which of the household's lists a spoken name means. Exact (ignoring case,
+ * plurals and accents) wins; then a list whose name contains every spoken
+ * word ("office" → "Office supplies"), or the other way round; then a near
+ * miss on a single word ("chrismas" → "Christmas"). Ambiguous → null.
+ */
+export function matchListName<T extends { name: string }>(spoken: string, lists: readonly T[]): T | null {
+  const want = tokenize(spoken).filter((w) => w !== 'list')
+  if (want.length === 0) return null
+  const key = want.join(' ')
+  const named = lists.map((list) => ({ list, words: tokenize(list.name).filter((w) => w !== 'list') }))
+
+  const exact = named.filter((n) => n.words.join(' ') === key)
+  if (exact.length === 1) return exact[0].list
+
+  const has = (words: readonly string[], w: string) =>
+    words.some((x) => x === w || editDistance(x, w, typoBudget(Math.max(x.length, w.length))) <= typoBudget(Math.max(x.length, w.length)))
+  const contains = named.filter(
+    (n) => n.words.length > 0 && (want.every((w) => has(n.words, w)) || n.words.every((w) => has(want, w))),
+  )
+  return contains.length === 1 ? contains[0].list : null
 }
 
 /**

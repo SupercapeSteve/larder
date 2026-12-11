@@ -34,3 +34,21 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link({ onC
 
   return <RouterLink ref={ref} onClick={handleClick} {...props} />
 })
+
+/** navigate() with the same screen animation as Link, for buttons and tiles. */
+export function useTransitionNavigate(): (to: string, options?: { replace?: boolean }) => void {
+  const location = useLocation()
+  const navigate = useNavigate()
+  return (to, options) => {
+    const pathname = to.split('?')[0]
+    if (!supportsViewTransitions) {
+      navigate(to, options)
+      return
+    }
+    document.documentElement.dataset.nav = directionBetween(location.pathname, pathname)
+    markViewTransition()
+    document.startViewTransition(() => {
+      flushSync(() => navigate(to, options))
+    })
+  }
+}

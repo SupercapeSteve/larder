@@ -55,7 +55,7 @@ export const LIST_TEMPLATES: readonly ListTemplate[] = [
     blurb: 'The present, the card and the party',
     tone: 'tile-pink',
     suggestions: [
-      'Present', 'Birthday card', 'Wrapping paper', 'Candles', 'Cake', 'Balloons',
+      'Present', 'Birthday card', 'Wrapping paper', 'Birthday candles', 'Cake', 'Balloons',
       'Party hats', 'Napkins', 'Paper plates', 'Party bags', 'Lollies', 'Juice',
     ],
   },
@@ -79,7 +79,7 @@ export const LIST_TEMPLATES: readonly ListTemplate[] = [
     tone: 'tile-purple',
     suggestions: [
       'Chips', 'Dips', 'Crackers', 'Cheese', 'Sausages', 'Bread rolls', 'Soft drinks',
-      'Beer', 'Wine', 'Ice', 'Cups', 'Plates', 'Napkins', 'Balloons', 'Streamers', 'Bin bags',
+      'Beer', 'Wine', 'Ice', 'Paper cups', 'Paper plates', 'Napkins', 'Balloons', 'Streamers', 'Bin bags',
     ],
   },
   {
@@ -113,7 +113,7 @@ export const LIST_TEMPLATES: readonly ListTemplate[] = [
     blurb: 'Packing up and settling in',
     tone: 'tile-orange',
     suggestions: [
-      'Boxes', 'Packing tape', 'Bubble wrap', 'Markers', 'Labels', 'Bin bags',
+      'Moving boxes', 'Packing tape', 'Bubble wrap', 'Markers', 'Labels', 'Bin bags',
       'Cleaning spray', 'Sponges', 'Light bulbs', 'Toilet paper', 'Hand soap', 'Snacks',
     ],
   },
@@ -124,7 +124,7 @@ export const LIST_TEMPLATES: readonly ListTemplate[] = [
     blurb: 'Everything for the first weeks',
     tone: 'tile-pink',
     suggestions: [
-      'Nappies', 'Baby wipes', 'Nappy cream', 'Baby wash', 'Muslin cloths', 'Bottles',
+      'Nappies', 'Baby wipes', 'Nappy cream', 'Baby wash', 'Muslin cloths', 'Baby bottles',
       'Formula', 'Onesies', 'Swaddles', 'Baby monitor', 'Nursing pads', 'Car seat',
     ],
   },

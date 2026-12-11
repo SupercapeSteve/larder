@@ -27,6 +27,19 @@ export const highlightImportance = (h: Highlight): Importance => (typeof h === '
 
 export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: '1.8.0',
+    date: 'December 2026',
+    title: 'Lists for everything',
+    summary: 'Make a list for Christmas, back to school, a party or a recipe. They all add up to one shop.',
+    highlights: [
+      { text: 'Real lists: start one for Christmas, Back to school, a birthday, a party, camping, a holiday, moving house, a new baby, office supplies or a recipe. Each comes with suggestions you can add in a tap.', importance: 3 },
+      { text: 'All your lists sit on colourful tiles, two to a row. Tap the grid button at the top left to see them. "Everything" still covers every list in one shop.', importance: 3 },
+      { text: 'Switch household by tapping its name at the top.', importance: 2 },
+      { text: 'Larder reopens on the last list you used. Prefer the tiles? Turn on "Open on all lists" in Settings.', importance: 2 },
+      { text: 'Siri can add to a list by name: "Add wrapping paper to the Christmas list."', importance: 2 },
+    ],
+  },
+  {
     version: '1.7.0',
     date: 'December 2026',
     title: 'More than groceries',

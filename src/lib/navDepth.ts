@@ -7,6 +7,8 @@ const DEPTH: [RegExp, number][] = [
   [/^\/patch-notes$/, 3],
   [/^\/h\/[^/]+\/household$/, 2],
   [/^\/(account|households)$/, 2],
+  // The tiles sit above every list: opening a list goes deeper.
+  [/^\/h\/[^/]+\/lists$/, 0],
 ]
 
 export const depthOf = (path: string) => DEPTH.find(([re]) => re.test(path))?.[1] ?? 1

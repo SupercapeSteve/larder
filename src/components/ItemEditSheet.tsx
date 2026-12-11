@@ -191,7 +191,7 @@ export function ItemEditSheet({
           {sublists.length > 0 || onNewSublist ? (
             <div className="space-y-1.5">
               <span className="block text-sm font-medium text-larder-800 dark:text-larder-200">
-                Sub-lists &amp; dishes
+                Lists
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {sublists.map((sublist) => {
@@ -225,7 +225,7 @@ export function ItemEditSheet({
                     className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-dashed border-larder-300 px-3 py-1.5 text-xs font-medium text-larder-600 hover:bg-larder-100 dark:border-larder-700 dark:text-larder-400 dark:hover:bg-larder-800"
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden />
-                    New dish
+                    New list
                   </button>
                 ) : null}
               </div>

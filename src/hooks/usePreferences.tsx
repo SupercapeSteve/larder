@@ -31,6 +31,8 @@ export type Preferences = {
   autoCollapseChecked: boolean
   /** Vibrate on long-press and check-off, where the device supports it. */
   haptics: boolean
+  /** Open a household on its list tiles instead of the last list used. */
+  openOnLists: boolean
 }
 
 const DEFAULTS: Preferences = {
@@ -42,6 +44,7 @@ const DEFAULTS: Preferences = {
   showEmoji: true,
   autoCollapseChecked: true,
   haptics: true,
+  openOnLists: false,
 }
 
 const STORAGE_KEY = 'preferences'
@@ -81,6 +84,7 @@ function parsePreferences(raw: unknown): Preferences | null {
         ? p.autoCollapseChecked
         : DEFAULTS.autoCollapseChecked,
     haptics: typeof p.haptics === 'boolean' ? p.haptics : DEFAULTS.haptics,
+    openOnLists: typeof p.openOnLists === 'boolean' ? p.openOnLists : DEFAULTS.openOnLists,
   }
 }
 

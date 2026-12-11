@@ -91,10 +91,10 @@ const RPC_MESSAGES: Record<string, string> = {
   LAST_OWNER: 'A household needs at least one owner. Promote somebody else first.',
   LIST_HOUSEHOLD_IMMUTABLE: 'A list can’t be moved to another household.',
   ITEM_LIST_IMMUTABLE: 'An item can’t be moved to another list.',
-  SUBLIST_LIST_IMMUTABLE: 'A sub-list can’t be moved to another list.',
-  SUBLIST_ITEM_IMMUTABLE: 'That sub-list link can’t be reassigned.',
-  SUBLIST_ITEM_NOT_FOUND: 'That item or sub-list was just removed.',
-  SUBLIST_ITEM_LIST_MISMATCH: 'Items can only be added to sub-lists in the same household.',
+  SUBLIST_LIST_IMMUTABLE: 'A list can’t be moved to another household.',
+  SUBLIST_ITEM_IMMUTABLE: 'That link can’t be reassigned.',
+  SUBLIST_ITEM_NOT_FOUND: 'That item or list was just removed.',
+  SUBLIST_ITEM_LIST_MISMATCH: 'Items can only go on lists in the same household.',
 }
 
 export function rpcErrorMessage(error: unknown): string {

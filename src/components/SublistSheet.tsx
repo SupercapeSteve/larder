@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Check, Search, Trash2, UtensilsCrossed, X } from 'lucide-react'
+import { Check, ListChecks, Plus, Search, Trash2, UtensilsCrossed, X } from 'lucide-react'
 import { TextField } from '@/components/ui'
 import { useScrollLock } from '@/hooks/useScrollLock'
 import { SheetGrabber, useSheet } from '@/components/sheet'
@@ -10,6 +10,12 @@ import {
   suggestSublistEmoji,
 } from '@/lib/sublists'
 import type { Item, Sublist } from '@/types/database'
+import { LIST_TEMPLATES, templateFor, type ListTemplate } from '@/lib/listTemplates'
+
+/** Template icons first (gifts, school, travel…), then the food ones. */
+const ICONS: readonly string[] = [
+  ...new Set([...LIST_TEMPLATES.map((t) => t.emoji), '🛍️', '🎁', '🏠', '💼', '🧸', '💍', ...UNIQUE_SUBLIST_EMOJIS]),
+]
 
 export type SublistFormSubmit = {
   name: string
@@ -19,12 +25,16 @@ export type SublistFormSubmit = {
   rawIngredients: string[]
   /** IDs of existing main-list items that should belong to this sub-list. */
   selectedItemIds: Set<string>
+  /** Which template a new list was made from. */
+  template: string | null
 }
 
 type SublistSheetProps = {
   open: boolean
   /** Null when creating a new sub-list; populated when editing an existing one. */
   sublist: Sublist | null
+  /** The starting point chosen for a new list (name, icon, suggestions). */
+  template?: ListTemplate | null
   allItems: readonly Item[]
   /** Item IDs currently linked to `sublist` (empty when creating). */
   linkedItemIds: ReadonlySet<string>
@@ -42,6 +52,7 @@ type SublistSheetProps = {
 export function SublistSheet({
   open,
   sublist,
+  template = null,
   allItems,
   linkedItemIds,
   onSave,
@@ -56,6 +67,7 @@ export function SublistSheet({
   const [itemFilter, setItemFilter] = useState('')
   const [nameError, setNameError] = useState<string | null>(null)
   const [confirmDeleteMode, setConfirmDeleteMode] = useState(false)
+  const [picked, setPicked] = useState<Set<string>>(new Set())
 
   const nameRef = useRef<HTMLInputElement>(null)
 
@@ -71,16 +83,24 @@ export function SublistSheet({
       setNote(sublist.note ?? '')
       setSelectedIds(new Set(linkedItemIds))
     } else {
-      setName('')
-      setCustomEmoji(null)
+      const named = template && template.id !== 'recipe' && template.id !== 'blank'
+      setName(named ? template.name : '')
+      setCustomEmoji(template && template.id !== 'recipe' ? template.emoji : null)
       setNote('')
       setSelectedIds(new Set(linkedItemIds))
     }
+    setPicked(new Set())
     setIngredientsText('')
     setItemFilter('')
     setNameError(null)
     setConfirmDeleteMode(false)
-  }, [open, sublist, linkedItemIds])
+  }, [open, sublist, linkedItemIds, template])
+
+  // Recipes talk about dishes and ingredients; every other list about items.
+  const kind = sublist ? templateFor(sublist.template) : template
+  const isRecipe = kind?.id === 'recipe'
+  const things = isRecipe ? 'ingredients' : 'items'
+  const suggestions = !sublist && template ? template.suggestions : []
 
   useEffect(() => {
     if (!open) return
@@ -124,7 +144,7 @@ export function SublistSheet({
     event.preventDefault()
     const trimmed = name.trim()
     if (trimmed.length === 0) {
-      setNameError('Give this sub-list a name — e.g. "Nachos" or "Taco Tuesday".')
+      setNameError(isRecipe ? 'Give the dish a name, like "Nachos" or "Taco Tuesday".' : 'Give the list a name, like "Christmas" or "Office supplies".')
       nameRef.current?.focus()
       return
     }
@@ -132,8 +152,9 @@ export function SublistSheet({
       name: trimmed.slice(0, 80),
       emoji: activeEmoji,
       note: note.trim().length > 0 ? note.trim().slice(0, 200) : null,
-      rawIngredients: parsedPreview,
+      rawIngredients: [...new Set([...picked, ...parsedPreview])],
       selectedItemIds: selectedIds,
+      template: sublist ? sublist.template : (template?.id ?? null),
     })
     sheet.close()
   }
@@ -162,15 +183,19 @@ export function SublistSheet({
               id="sublist-sheet-title"
               className="flex items-center gap-2 text-lg font-semibold text-larder-950 dark:text-larder-50"
             >
-              <UtensilsCrossed
-                className="h-5 w-5 shrink-0 text-larder-600 dark:text-larder-400"
-                aria-hidden
-              />
-              <span className="truncate">{sublist ? 'Edit sub-list' : 'New sub-list'}</span>
+              {isRecipe ? (
+                <UtensilsCrossed className="h-5 w-5 shrink-0 text-larder-600 dark:text-larder-400" aria-hidden />
+              ) : (
+                <ListChecks className="h-5 w-5 shrink-0 text-larder-600 dark:text-larder-400" aria-hidden />
+              )}
+              <span className="truncate">
+                {sublist ? (isRecipe ? 'Edit recipe' : 'Edit list') : isRecipe ? 'New recipe' : kind && kind.id !== 'blank' ? kind.name : 'New list'}
+              </span>
             </h2>
             <p className="mt-0.5 text-xs text-larder-600 dark:text-larder-400">
-              Name the dish or plan, then pick which ingredients belong to it. Only the ingredients
-              appear on your main list.
+              {isRecipe
+                ? 'Name the dish, then add its ingredients. They go on your main list too, so one shop covers it.'
+                : 'Everything on this list also shows on your main list, so one shop covers it all.'}
             </p>
           </div>
           <button
@@ -187,8 +212,8 @@ export function SublistSheet({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField
               ref={nameRef}
-              label="Dish or plan name"
-              placeholder="Nachos, Pasta Carbonara…"
+              label={isRecipe ? 'Dish or meal' : 'List name'}
+              placeholder={isRecipe ? 'Nachos, Pasta carbonara…' : 'Christmas, Office supplies…'}
               value={name}
               maxLength={80}
               onChange={(e) => {
@@ -201,7 +226,7 @@ export function SublistSheet({
 
             <TextField
               label="Note (optional)"
-              placeholder="Friday dinner · serves 4"
+              placeholder={isRecipe ? 'Friday dinner · serves 4' : 'By the 20th · for Mia'}
               value={note}
               maxLength={200}
               onChange={(e) => setNote(e.target.value)}
@@ -209,16 +234,16 @@ export function SublistSheet({
           </div>
 
           {/* ── Icon picker ───────────────────────────────────────────────── */}
-          <fieldset>
+          <fieldset className="min-w-0">
             <legend className="mb-1.5 text-xs font-medium text-larder-700 dark:text-larder-300">
               Icon
             </legend>
             <div
-              className="flex flex-wrap gap-1.5"
+              className="scroll-x-pills -mx-1 flex gap-1.5 px-1 py-1.5"
               role="radiogroup"
-              aria-label="Sub-list icon"
+              aria-label="List icon"
             >
-              {UNIQUE_SUBLIST_EMOJIS.map((emoji) => {
+              {ICONS.map((emoji) => {
                 const selected = activeEmoji === emoji
                 return (
                   <button
@@ -228,7 +253,7 @@ export function SublistSheet({
                     aria-checked={selected}
                     aria-label={`Icon ${emoji}`}
                     onClick={() => setCustomEmoji(emoji)}
-                    className={`flex h-10 w-10 items-center justify-center rounded-xl text-lg transition-colors ${
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg transition-colors ${
                       selected
                         ? 'bg-larder-600 text-white ring-2 ring-larder-600 ring-offset-1 ring-offset-white dark:bg-larder-500 dark:ring-larder-400 dark:ring-offset-larder-900'
                         : 'bg-larder-100 hover:bg-larder-200 dark:bg-larder-800 dark:hover:bg-larder-700'
@@ -240,6 +265,59 @@ export function SublistSheet({
               })}
             </div>
           </fieldset>
+
+          {/* ── Template suggestions: tap to add ───────────────────────────── */}
+          {suggestions.length > 0 ? (
+            <div className="space-y-2">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-sm font-medium text-larder-800 dark:text-larder-200">
+                  Suggestions
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPicked((prev) => (prev.size === suggestions.length ? new Set() : new Set(suggestions)))
+                  }
+                  className="text-xs font-semibold text-larder-700 underline-offset-2 hover:underline dark:text-larder-300"
+                >
+                  {picked.size === suggestions.length ? 'Clear' : 'Add all'}
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {suggestions.map((s) => {
+                  const on = picked.has(s)
+                  return (
+                    <button
+                      key={s}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() =>
+                        setPicked((prev) => {
+                          const next = new Set(prev)
+                          if (next.has(s)) next.delete(s)
+                          else next.add(s)
+                          return next
+                        })
+                      }
+                      className={`inline-flex min-h-[36px] items-center gap-1 rounded-full border px-3 text-sm transition-colors ${
+                        on
+                          ? 'border-larder-600 bg-larder-600 text-white dark:border-larder-400 dark:bg-larder-500 dark:text-larder-950'
+                          : 'border-larder-200 bg-white text-larder-800 hover:bg-larder-100 dark:border-larder-700 dark:bg-larder-900 dark:text-larder-200 dark:hover:bg-larder-800'
+                      }`}
+                    >
+                      {on ? <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden /> : <Plus className="h-3.5 w-3.5" aria-hidden />}
+                      {s}
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="text-xs text-larder-600 dark:text-larder-400">
+                {picked.size > 0
+                  ? `${picked.size} picked. Anything already on your list is linked, not added twice.`
+                  : 'Tap what you need. You can add more any time.'}
+              </p>
+            </div>
+          ) : null}
 
           {/* ── Pick items already on the main list (shown first!) ────────── */}
           {allItems.length > 0 ? (
@@ -325,20 +403,20 @@ export function SublistSheet({
               htmlFor="sublist-ingredients"
               className="block text-sm font-medium text-larder-800 dark:text-larder-200"
             >
-              Add new ingredients not on your list yet (optional)
+              {isRecipe ? 'Add ingredients not on your list yet' : 'Add other things'} (optional)
             </label>
             <textarea
               id="sublist-ingredients"
               rows={2}
               value={ingredientsText}
               onChange={(e) => setIngredientsText(e.target.value)}
-              placeholder="e.g. tortilla chips, cheddar cheese, salsa, jalapeños…"
+              placeholder={isRecipe ? 'e.g. tortilla chips, cheddar cheese, salsa, jalapeños…' : 'e.g. gift for Mum, batteries, tape…'}
               className="field min-h-[64px] resize-y py-2.5 text-sm leading-snug"
             />
             <p className="text-xs text-larder-600 dark:text-larder-400">
               {parsedPreview.length > 0
-                ? `Will add ${parsedPreview.length} ${parsedPreview.length === 1 ? 'ingredient' : 'ingredients'} to ${name.trim() || 'this dish'} and your main list.`
-                : 'Separate ingredients with commas or new lines, or add them from the bottom bar later.'}
+                ? `Will add ${parsedPreview.length} ${parsedPreview.length === 1 ? things.slice(0, -1) : things} to ${name.trim() || (isRecipe ? 'this dish' : 'this list')} and your main list.`
+                : `Separate ${things} with commas or new lines, or add them from the bottom bar later.`}
             </p>
           </div>
 
@@ -358,7 +436,7 @@ export function SublistSheet({
                     }}
                     className="btn-secondary flex-1 text-xs font-semibold text-red-700 dark:text-red-300"
                   >
-                    Remove plan, keep items
+                    Remove list, keep items
                   </button>
                   <button
                     type="button"
@@ -368,7 +446,7 @@ export function SublistSheet({
                     }}
                     className="btn-danger flex-1 text-xs"
                   >
-                    Remove plan &amp; its items
+                    Remove list &amp; its items
                   </button>
                 </div>
                 <button
@@ -394,7 +472,7 @@ export function SublistSheet({
               </button>
             ) : null}
             <button type="submit" className="btn-primary min-w-[8rem] flex-1">
-              {sublist ? 'Save changes' : 'Create sub-list'}
+              {sublist ? 'Save changes' : isRecipe ? 'Create recipe' : 'Create list'}
             </button>
           </div>
         </form>

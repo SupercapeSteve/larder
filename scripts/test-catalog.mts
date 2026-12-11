@@ -1,4 +1,5 @@
-import { classify, splitItems, stripRequest } from '../supabase/functions/_shared/catalog.ts'
+import { classify, matchListName, requestedList, splitItems, stripRequest } from '../supabase/functions/_shared/catalog.ts'
+import { LIST_TEMPLATES } from '../src/lib/listTemplates.ts'
 const cases: Array<[string, string]> = [
   ['shampoo','Health'],['ham','Deli'],['eggplant','Produce'],['eggs','Dairy'],['chocolate milk','Dairy'],
   ['milk chocolate','Snacks'],['peanut butter','Pantry'],['butter','Dairy'],['frozen peas','Frozen'],
@@ -40,8 +41,41 @@ const cases: Array<[string, string]> = [
   ['chocolate block','Snacks'],['yoghurt pots','Dairy'],['bow tie pasta','Pantry'],['coffee','Drinks'],
   ['sesame seeds','Pantry'],['seeds','Garden'],['bbq sauce','Pantry'],['hand wash refill','Health'],
 ]
+// Every template suggestion must land somewhere specific, never in Other.
+const EXPECT: Record<string, string> = {
+  'School shoes': 'Clothing', 'Book covering': 'Office & School', 'Printer paper': 'Office & School',
+  'Stocking fillers': 'Party & Gifts', 'Bubble wrap': 'Household', 'Moving boxes': 'Household',
+  'Baby bottles': 'Baby', 'Onesies': 'Baby', 'Swaddles': 'Baby', 'Car seat': 'Baby', 'Toiletry bag': 'Health',
+  'Paper cups': 'Party & Gifts', 'Paper plates': 'Party & Gifts', 'Birthday candles': 'Party & Gifts',
+}
+for (const t of LIST_TEMPLATES) for (const s of t.suggestions) cases.push([s, EXPECT[s] ?? '!Other'])
 let fail = 0
-for (const [name, want] of cases) { const got = classify(name); if (got !== want) { fail++; console.log('FAIL', name, '->', got, 'want', want) } }
+for (const [name, want] of cases) { const got = classify(name); if (want === '!Other' ? got === 'Other' : got !== want) { fail++; console.log('FAIL', name, '->', got, 'want', want) } }
 console.log(`${cases.length - fail}/${cases.length} pass`)
 for (const t of ['milk, eggs and two loaves of bread','salt and vinegar chips and mac and cheese','bananas & apples plus yoghurt','milk\neggs']) console.log(JSON.stringify(splitItems(t)))
 for (const t of ['can you add milk and eggs to the shopping list please','Add bread to Larder','we need toilet paper','we\'re out of coffee','Milk.','put 2 avocados on the list thanks','add a stapler to the office supplies list','add wrapping paper to our christmas list please']) console.log(JSON.stringify(stripRequest(t)))
+
+// Named lists for Siri: which one was asked for, and which of ours it means.
+const lists = [{ name: 'Office supplies' }, { name: 'Christmas' }, { name: 'Taco night' }, { name: 'Birthday – Mia' }, { name: 'Back to school' }]
+const listCases: Array<[string, string | null]> = [
+  ['add a stapler to the office supplies list', 'Office supplies'],
+  ['add a stapler to the office list', 'Office supplies'],
+  ['add wrapping paper to our christmas list please', 'Christmas'],
+  ['put tortillas on the taco night list', 'Taco night'],
+  ['add pens to the back to school list', 'Back to school'],
+  ['add a card to the chrismas list', 'Christmas'],
+  ['add milk to the shopping list', null],
+  ['add milk to the list', null],
+  ['add milk to my grocery list', null],
+  ['add milk', null],
+  ['add rope to the camping list', null],
+]
+let listFail = 0
+for (const [said, want] of listCases) {
+  const spoken = requestedList(said)
+  const got = spoken ? (matchListName(spoken, lists)?.name ?? null) : null
+  if (got !== want) { listFail++; console.log('LIST FAIL', said, '->', spoken, '->', got, 'want', want) }
+}
+if (requestedList('add rope to the camping list') !== 'camping') { listFail++; console.log('LIST FAIL camping not heard') }
+console.log(`${listCases.length + 1 - listFail}/${listCases.length + 1} named-list cases pass`)
+if (fail + listFail > 0) process.exitCode = 1

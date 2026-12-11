@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState, Fragment } from 'react'
+import { useEffect, useMemo, useRef, useState, Fragment } from 'react'
 import { animateList, pauseListMotion } from '@/lib/listMotion'
-import { useParams } from 'react-router-dom'
-import { Link } from '@/components/Link'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { Link, useTransitionNavigate } from '@/components/Link'
 import {
   ChevronDown,
   Eye,
   History,
+  LayoutGrid,
   Pencil,
   Plus,
   RotateCcw,
@@ -13,12 +14,16 @@ import {
   Settings,
   ShoppingBasket,
   Trash2,
-  UtensilsCrossed,
   X,
 } from 'lucide-react'
 import { Avatar } from '@/components/Avatar'
 import { StaplesSheet } from '@/components/StaplesSheet'
 import { SublistSheet, type SublistFormSubmit } from '@/components/SublistSheet'
+import { HouseholdSwitcher } from '@/components/HouseholdSwitcher'
+import { TemplatePicker } from '@/components/TemplatePicker'
+import { ProgressRing } from '@/components/ProgressRing'
+import { lastListOf, listFromSearch, rememberList } from '@/lib/lastList'
+import { templateFor, type ListTemplate } from '@/lib/listTemplates'
 import { itemMatcher } from '@/lib/search'
 import { useAuth, useProfile } from '@/hooks/useAuth'
 import { useForgetStaple, usePurchaseHistory } from '@/hooks/usePurchaseHistory'
@@ -122,10 +127,33 @@ export default function ListScreen() {
 
   const [query, setQuery] = useState('')
   const [view, setView] = useState<QuickView>('all')
-  const [activeSublistId, setActiveSublistId] = useState<string | null>(null)
+  const [searchParams] = useSearchParams()
+  const navigate = useTransitionNavigate()
+  // Opens on the list asked for (?list=, from the tiles), else the one this
+  // household was last on. The router is not involved after that: switching
+  // pills must not animate the screen or fill the history.
+  const [activeSublistId, setActiveSublistId] = useState<string | null>(() => {
+    const asked = listFromSearch(searchParams)
+    if (asked !== undefined) return asked
+    return householdId ? lastListOf(householdId) : null
+  })
   const [sublistModal, setSublistModal] = useState<
-    { open: false } | { open: true; sublist: Sublist | null; seedItem: Item | null }
-  >({ open: false })
+    | { open: false }
+    | {
+        open: true
+        sublist: Sublist | null
+        seedItem: Item | null
+        template?: ListTemplate | null
+        /** Opened from the tiles' "New list": cancelling goes back there. */
+        fromTiles?: boolean
+      }
+  >(() => {
+    const t = templateFor(searchParams.get('new'))
+    return t ? { open: true, sublist: null, seedItem: null, template: t, fromTiles: true } : { open: false }
+  })
+  const savedSublist = useRef(false)
+  const [pickingTemplate, setPickingTemplate] = useState(false)
+  const [switchingHousehold, setSwitchingHousehold] = useState(false)
   const [showStaples, setShowStaples] = useState(false)
   const [editing, setEditing] = useState<Item | null>(null)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
@@ -141,6 +169,20 @@ export default function ListScreen() {
   useEffect(() => {
     if (household) writeLocal(LAST_HOUSEHOLD_KEY, household.id)
   }, [household])
+
+  useEffect(() => {
+    if (!searchParams.has('new') && !searchParams.has('list')) return
+    const url = new URL(window.location.href)
+    url.searchParams.delete('new')
+    url.searchParams.delete('list')
+    window.history.replaceState(window.history.state, '', url.pathname + url.search)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Reopen here next time (unless Settings says open on the tiles).
+  useEffect(() => {
+    if (householdId && !sublistsQuery.isPending) rememberList(householdId, activeSublistId)
+  }, [householdId, activeSublistId, sublistsQuery.isPending])
 
   // If the currently viewed sub-list was deleted on another phone, fall back
   // gracefully to the main list rather than stranding the user on an empty view.
@@ -294,7 +336,7 @@ export default function ListScreen() {
       draft.name.trim().toLowerCase() === targetSublist.name.trim().toLowerCase()
     ) {
       showToast({
-        message: `You're in ${targetSublist.name} — type the ingredients needed for it.`,
+        message: `You're in ${targetSublist.name}. Type what it needs.`,
         action: {
           label: `Add "${draft.name}" anyway`,
           onAct: () => addSinglePhrase(raw, targetSublist, silentDuplicate, true),
@@ -470,6 +512,7 @@ export default function ListScreen() {
 
   function onSaveSublistSheet(payload: SublistFormSubmit) {
     if (!listId || !sublistModal.open) return
+    savedSublist.current = true
     const editingSub = sublistModal.sublist
     const onErr = (error: unknown) =>
       showToast({ message: (error as Error).message, tone: 'error' })
@@ -531,6 +574,7 @@ export default function ListScreen() {
       name: payload.name,
       emoji: payload.emoji,
       note: payload.note,
+      template: payload.template,
     })
     if (!draft) return
 
@@ -628,13 +672,26 @@ export default function ListScreen() {
 
   const header = (
     <div className="shell-header-inner flex min-h-tap items-center gap-1.5 py-2.5 min-[380px]:gap-2 sm:py-3">
-      <span className="icon-tile tile-accent shrink-0" aria-hidden>
-        <ShoppingBasket className="h-[18px] w-[18px]" />
-      </span>
+      <Link
+        to={`/h/${householdId}/lists`}
+        className="icon-tile tile-accent shrink-0 transition-transform active:scale-95"
+        aria-label="All lists"
+        title="All lists"
+      >
+        <LayoutGrid className="h-[18px] w-[18px]" aria-hidden />
+      </Link>
       <div className="ml-1 min-w-0 flex-1">
-        <h1 className="truncate text-lg font-bold leading-tight tracking-tight min-[380px]:text-xl">
-          {household?.name ?? 'Groceries'}
-        </h1>
+        <button
+          type="button"
+          onClick={() => setSwitchingHousehold(true)}
+          className="-ml-1 flex max-w-full items-center gap-1 rounded-lg px-1 text-left hover:bg-larder-100 dark:hover:bg-larder-800/70"
+          aria-label={`${household?.name ?? 'Household'}. Switch household`}
+        >
+          <h1 className="truncate text-lg font-bold leading-tight tracking-tight min-[380px]:text-xl">
+            {household?.name ?? 'Groceries'}
+          </h1>
+          <ChevronDown className="h-4 w-4 shrink-0 text-larder-500" aria-hidden />
+        </button>
         <ConnectionIndicator status={connection} />
       </div>
       <Link
@@ -677,7 +734,7 @@ export default function ListScreen() {
           {showSublistStrip ? (
             <div
               role="tablist"
-              aria-label="Filter by sub-list or dish"
+              aria-label="Lists"
               className="scroll-x-pills -mx-1 flex min-w-0 items-center gap-1.5 px-1 py-0.5 lg:flex-1"
             >
               {sublists.length > 0 ? (
@@ -692,7 +749,7 @@ export default function ListScreen() {
                       : 'border-larder-200 bg-white text-larder-700 hover:bg-larder-100 dark:border-larder-800 dark:bg-larder-900 dark:text-larder-300 dark:hover:bg-larder-800'
                   }`}
                 >
-                  <span>All items</span>
+                  <span>Everything</span>
                   <span
                     className={`rounded-full px-1.5 py-0.2 text-[11px] ${
                       activeSublist === null
@@ -745,11 +802,11 @@ export default function ListScreen() {
               {canEdit ? (
                 <button
                   type="button"
-                  onClick={() => setSublistModal({ open: true, sublist: null, seedItem: null })}
+                  onClick={() => setPickingTemplate(true)}
                   className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full border border-dashed border-larder-300 bg-larder-50/70 px-3 py-1 text-xs font-medium text-larder-700 hover:bg-larder-100 dark:border-larder-700 dark:bg-larder-900/60 dark:text-larder-300 dark:hover:bg-larder-800"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden />
-                  <span>{sublists.length === 0 ? 'Plan a dish / sub-list' : 'New dish'}</span>
+                  <span>New list</span>
                 </button>
               ) : null}
             </div>
@@ -841,8 +898,8 @@ export default function ListScreen() {
         ) : null}
         {activeSublist ? (
           <Tip id="dish">
-            Ingredients you add to a dish also land on the main list, in the right aisle. Next time
-            you cook it, tap <b>Shop again</b> to put them all back.
+            Anything you add here also lands on the main list, in the right aisle. Need it all
+            again? Tap <b>Shop again</b> to put it back.
           </Tip>
         ) : null}
 
@@ -861,7 +918,7 @@ export default function ListScreen() {
               </div>
               <p className="mt-0.5 text-sm text-white/80">
                 {scopedItems.length === 0
-                  ? 'No ingredients yet — add below or pick from your main list.'
+                  ? `Nothing on it yet. Add below or pick from your main list.`
                   : outstanding === 0
                     ? `All ${scopedItems.length} ${scopedItems.length === 1 ? 'item' : 'items'} in the basket!`
                     : `${outstanding} of ${scopedItems.length} still needed`}
@@ -875,7 +932,7 @@ export default function ListScreen() {
                   type="button"
                   onClick={() => uncheckAllInSublist(activeSublist)}
                   className="inline-flex min-h-[36px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium bg-white/15 text-white hover:bg-white/25"
-                  title="Uncheck items to shop this dish again"
+                  title="Untick everything to shop this list again"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden />
                   <span>Shop again</span>
@@ -896,7 +953,7 @@ export default function ListScreen() {
               <button
                 type="button"
                 onClick={() => setActiveSublistId(null)}
-                aria-label="Back to all items"
+                aria-label="Back to everything"
                 className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-white/80 hover:bg-white/15"
               >
                 <X className="h-4 w-4" aria-hidden />
@@ -1033,7 +1090,7 @@ export default function ListScreen() {
             suggestions={staples.slice(0, 8).map((st) => st.name)}
             onQuickAdd={canAdd ? onAdd : undefined}
             onCreateSublist={() =>
-              setSublistModal({ open: true, sublist: null, seedItem: null })
+              setPickingTemplate(true)
             }
           />
         )
@@ -1243,6 +1300,7 @@ export default function ListScreen() {
       <SublistSheet
         open={sublistModal.open}
         sublist={sublistModal.open ? sublistModal.sublist : null}
+        template={sublistModal.open ? (sublistModal.template ?? null) : null}
         allItems={allItems}
         linkedItemIds={
           sublistModal.open
@@ -1255,7 +1313,23 @@ export default function ListScreen() {
         }
         onSave={onSaveSublistSheet}
         onDelete={canEdit ? onDeleteSublist : undefined}
-        onClose={() => setSublistModal({ open: false })}
+        onClose={() => {
+          const backToTiles = sublistModal.open && sublistModal.fromTiles && !savedSublist.current
+          savedSublist.current = false
+          setSublistModal({ open: false })
+          if (backToTiles && householdId) navigate(`/h/${householdId}/lists`, { replace: true })
+        }}
+      />
+
+      <TemplatePicker
+        open={pickingTemplate}
+        onClose={() => setPickingTemplate(false)}
+        onPick={(template) => setSublistModal({ open: true, sublist: null, seedItem: null, template })}
+      />
+      <HouseholdSwitcher
+        open={switchingHousehold}
+        onClose={() => setSwitchingHousehold(false)}
+        currentId={householdId}
       />
 
       <ConfirmDialog
@@ -1398,8 +1472,8 @@ export function EmptyState({
           onClick={onCreateSublist}
           className="btn-secondary mt-5 gap-2 text-xs"
         >
-          <UtensilsCrossed className="h-4 w-4 text-larder-600 dark:text-larder-400" aria-hidden />
-          Plan a dinner or recipe sub-list
+          <LayoutGrid className="h-4 w-4 text-larder-600 dark:text-larder-400" aria-hidden />
+          Start a list: recipe, Christmas, school…
         </button>
       ) : null}
     </div>
@@ -1426,8 +1500,7 @@ function SublistEmptyState({
         Nothing in {sublist.name} yet
       </h2>
       <p className="mt-1.5 max-w-xs text-sm text-larder-600 dark:text-larder-400">
-        Add ingredients below — they'll appear here and in the right supermarket aisle on your main
-        list.
+        Add things below. They'll show here and in the right aisle on your main list.
       </p>
       {canEdit && hasMainItems ? (
         <button
@@ -1486,26 +1559,3 @@ export function ProgressHero({ total, done }: { total: number; done: number }) {
   )
 }
 
-/** A ring that fills as things go in the basket. */
-function ProgressRing({ total, done, size = 'md' }: { total: number; done: number; size?: 'sm' | 'md' }) {
-  const fraction = total === 0 ? 0 : done / total
-  const r = 22
-  const circumference = 2 * Math.PI * r
-  return (
-    <svg viewBox="0 0 56 56" className={`${size === 'sm' ? 'h-11 w-11' : 'h-14 w-14'} shrink-0 -rotate-90`} aria-hidden>
-      <circle cx="28" cy="28" r={r} fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="6" />
-      <circle
-        cx="28"
-        cy="28"
-        r={r}
-        fill="none"
-        stroke="#fff"
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeDasharray={circumference}
-        strokeDashoffset={circumference * (1 - fraction)}
-        style={{ transition: 'stroke-dashoffset 600ms cubic-bezier(0.22, 1, 0.36, 1)' }}
-      />
-    </svg>
-  )
-}

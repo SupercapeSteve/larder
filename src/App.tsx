@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom'
+import { Route, Routes, useParams } from 'react-router-dom'
 import { AuthProvider } from '@/hooks/useAuth'
 import { PreferencesProvider } from '@/hooks/usePreferences'
 import { OutboxProvider } from '@/hooks/useOutbox'
@@ -18,6 +18,7 @@ import Setup from '@/routes/Setup'
 import HouseholdPicker from '@/routes/HouseholdPicker'
 import HouseholdDetail from '@/routes/HouseholdDetail'
 import ListScreen from '@/routes/ListScreen'
+import ListsHome from '@/routes/ListsHome'
 import Aisles from '@/routes/Aisles'
 import SiriSettings from '@/routes/SiriSettings'
 import Account from '@/routes/Account'
@@ -27,6 +28,12 @@ import { SiriGuide } from '@/routes/SiriGuide'
 import { lazy, Suspense } from 'react'
 
 const DevMotion = import.meta.env.DEV ? lazy(() => import('@/routes/DevMotion')) : null
+
+/** A new household is a fresh screen: its own remembered list, search and filters. */
+function HouseholdList() {
+  const { householdId } = useParams<{ householdId: string }>()
+  return <ListScreen key={householdId} />
+}
 
 function AuthLinkLanding() {
   useAuthLinkLanding()
@@ -73,7 +80,8 @@ export default function App() {
                     <Route path="/" element={<HouseholdGate />} />
                     <Route path="/setup" element={<Setup />} />
                     <Route path="/households" element={<HouseholdPicker />} />
-                    <Route path="/h/:householdId" element={<ListScreen />} />
+                    <Route path="/h/:householdId" element={<HouseholdList />} />
+                    <Route path="/h/:householdId/lists" element={<ListsHome />} />
                     <Route path="/h/:householdId/household" element={<HouseholdDetail />} />
                     <Route path="/h/:householdId/aisles" element={<Aisles />} />
                     <Route path="/h/:householdId/siri" element={<SiriSettings />} />

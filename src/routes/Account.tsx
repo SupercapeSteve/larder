@@ -99,6 +99,12 @@ export default function Account() {
 
           <SettingsSection title="The list">
             <ToggleRow
+              label="Open on all lists"
+              description="Start on your list tiles. Off opens the last list you used."
+              checked={preferences.openOnLists}
+              onChange={(next) => setPreference('openOnLists', next)}
+            />
+            <ToggleRow
               label="Group by aisle"
               description="Off shows one flat list in the order things were added."
               checked={preferences.groupByCategory}
