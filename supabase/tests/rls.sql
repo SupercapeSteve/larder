@@ -800,6 +800,125 @@ begin
 end;
 $$;
 
+-- ── "Only me" lists: hidden from the rest of the household ────────────────
+do $$
+declare
+  a uuid := '00000000-0000-4000-a000-00000000000a';
+  c uuid := '00000000-0000-4000-c000-00000000000c';
+  hid_a uuid; lid_a uuid; sid_priv uuid; sid_shared uuid; iid_priv uuid; iid_shared uuid;
+  n int; blocked boolean; new_app constant text := '{"x-larder-client":"2"}';
+begin
+  execute format('set local role %I',
+    coalesce(nullif(current_setting('larder.setup_role', true), ''), current_user));
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.headers', '', true);
+
+  select h.id into hid_a from public.households h where h.name = 'Alpha House';
+  select l.id into lid_a from public.lists l where l.household_id = hid_a and l.is_default;
+  -- Cara is an editor here: a housemate who can change the list, not an outsider.
+  update public.household_members set role = 'member' where household_id = hid_a and user_id = c;
+
+  set local role authenticated;
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  perform set_config('request.headers', new_app, true);
+
+  insert into public.sublists (list_id, name, private_to) values (lid_a, 'Secret Santa', a) returning id into sid_priv;
+  insert into public.sublists (list_id, name) values (lid_a, 'Party') returning id into sid_shared;
+  insert into public.items (list_id, name, private_to) values (lid_a, 'Secret Necklace', a) returning id into iid_priv;
+  insert into public.items (list_id, name) values (lid_a, 'Shared Balloons') returning id into iid_shared;
+  insert into public.sublist_items (sublist_id, item_id, list_id) values (sid_priv, iid_priv, lid_a);
+  insert into public.sublist_items (sublist_id, item_id, list_id) values (sid_priv, iid_shared, lid_a);
+
+  -- Private only ever means "me".
+  blocked := false;
+  begin insert into public.items (list_id, name, private_to) values (lid_a, 'For Cara', c);
+  exception when insufficient_privilege then blocked := true; end;
+  if not blocked then raise exception 'FAIL: made an item private to someone else'; end if;
+  blocked := false;
+  begin insert into public.sublists (list_id, name, private_to) values (lid_a, 'Cara list', c);
+  exception when insufficient_privilege then blocked := true; end;
+  if not blocked then raise exception 'FAIL: made a list private to someone else'; end if;
+
+  -- Shared never becomes private.
+  blocked := false;
+  begin update public.items set private_to = a where id = iid_shared;
+  exception when others then blocked := (sqlerrm = 'PRIVATE_IMMUTABLE'); end;
+  if not blocked then raise exception 'FAIL: a shared item was made private'; end if;
+
+  -- A private item can't go on a shared list, and can't have a photo.
+  blocked := false;
+  begin insert into public.sublist_items (sublist_id, item_id, list_id) values (sid_shared, iid_priv, lid_a);
+  exception when others then blocked := (sqlerrm = 'SUBLIST_ITEM_PRIVATE_MISMATCH'); end;
+  if not blocked then raise exception 'FAIL: a private item was put on a shared list'; end if;
+  blocked := false;
+  begin update public.items
+          set photo_path = lid_a::text || '/' || iid_priv::text || '_' || gen_random_uuid()::text || '.jpg'
+        where id = iid_priv;
+  exception when check_violation then blocked := true; end;
+  if not blocked then raise exception 'FAIL: a private item got a photo'; end if;
+
+  -- Ticking a private item teaches Buy again nothing.
+  update public.items set checked = true where id = iid_priv;
+
+  -- An old copy of the app (no header) doesn't see the private list at all.
+  perform set_config('request.headers', '', true);
+  select count(*) into n from public.sublists where id = sid_priv;
+  if n <> 0 then raise exception 'FAIL: an old app saw a private list'; end if;
+  select count(*) into n from public.sublist_items where sublist_id = sid_priv;
+  if n <> 0 then raise exception 'FAIL: an old app saw a private list''s links'; end if;
+  perform set_config('request.headers', new_app, true);
+  select count(*) into n from public.sublists where id = sid_priv;
+  if n <> 1 then raise exception 'FAIL: the owner could not see their private list'; end if;
+
+  -- Cara, same household, up-to-date app: sees none of it and can touch none of it.
+  perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+  select count(*) into n from public.sublists where id = sid_priv;
+  if n <> 0 then raise exception 'FAIL: a housemate saw a private list'; end if;
+  select count(*) into n from public.items where id = iid_priv;
+  if n <> 0 then raise exception 'FAIL: a housemate saw a private item'; end if;
+  select count(*) into n from public.sublist_items where sublist_id = sid_priv;
+  if n <> 0 then raise exception 'FAIL: a housemate saw a private list''s links'; end if;
+  select count(*) into n from public.items where id = iid_shared;
+  if n <> 1 then raise exception 'FAIL: a housemate lost a shared item that sits on a private list'; end if;
+  with u as (update public.items set name = 'hacked' where id = iid_priv returning 1) select count(*) into n from u;
+  if n <> 0 then raise exception 'FAIL: a housemate changed a private item'; end if;
+  with u as (update public.sublists set name = 'hacked' where id = sid_priv returning 1) select count(*) into n from u;
+  if n <> 0 then raise exception 'FAIL: a housemate renamed a private list'; end if;
+  with d as (delete from public.items where id = iid_priv returning 1) select count(*) into n from d;
+  if n <> 0 then raise exception 'FAIL: a housemate deleted a private item'; end if;
+  with d as (delete from public.sublist_items where sublist_id = sid_priv returning 1) select count(*) into n from d;
+  if n <> 0 then raise exception 'FAIL: a housemate unlinked from a private list'; end if;
+  blocked := false;
+  begin insert into public.sublist_items (sublist_id, item_id, list_id) values (sid_priv, iid_shared, lid_a)
+        on conflict do nothing;
+  exception when insufficient_privilege then blocked := true; end;
+  if not blocked then raise exception 'FAIL: a housemate linked into a private list'; end if;
+  if public.export_my_data()::text like '%Secret Necklace%' or public.export_my_data()::text like '%Secret Santa%' then
+    raise exception 'FAIL: a housemate''s export contains private things';
+  end if;
+
+  -- Sharing the list later shares what's on it.
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  update public.sublists set private_to = null where id = sid_priv;
+  perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+  select count(*) into n from public.items where id = iid_priv;
+  if n <> 1 then raise exception 'FAIL: sharing a list did not share its items'; end if;
+  select count(*) into n from public.sublist_items where sublist_id = sid_priv;
+  if n <> 2 then raise exception 'FAIL: sharing a list did not share its links (saw %)', n; end if;
+
+  -- Back to the setup role for the history check and to restore Cara.
+  execute format('set local role %I',
+    coalesce(nullif(current_setting('larder.setup_role', true), ''), current_user));
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.headers', '', true);
+  select count(*) into n from public.purchase_history where household_id = hid_a and name_key = 'secret necklace';
+  if n <> 0 then raise exception 'FAIL: a private item reached Buy again'; end if;
+  update public.household_members set role = 'viewer' where household_id = hid_a and user_id = c;
+
+  raise notice 'PASS  only-me lists: invisible and untouchable for housemates and old apps, no history, no photo, share works';
+end;
+$$;
+
 -- ── Structural invariants ──────────────────────────────────────────────────
 do $$
 declare
