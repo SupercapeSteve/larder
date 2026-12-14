@@ -47,6 +47,7 @@ export const MORE_FOOD: Readonly<Record<string, readonly string[]>> = {
     'purple majesty', 'otway red', 'red rascal', 'toolangi delight', 'bintje',
   ],
   Bakery: [
+    'pasty', 'cornish pasty', 'pasties',
     'sourdough boule', 'bloomer', 'split tin', 'pumpernickel', 'soy linseed', 'farmhouse white', 'bake at home', 'take and bake', 'turkish pide', 'pide',
     'kulcha', 'paratha', 'chapati', 'chapatti', 'phulka', 'puri', 'poori', 'bhatura', 'dosa batter fresh', 'appam',
     'idiyappam', 'injera', 'tostada shells', 'tostadas', 'taco kit', 'arepas', 'pupusas', 'pan de sal', 'pandesal', 'pan dulce',
@@ -736,11 +737,12 @@ export const MORE_FOOD: Readonly<Record<string, readonly string[]>> = {
     'rabbit pellets', 'hamster food', 'hamster bedding', 'rat food', 'mouse food', 'chinchilla food', 'small animal bedding', 'hutch', 'guinea pig cage', 'hamster cage',
     'hamster wheel', 'hamster ball', 'sawdust', 'wood shavings', 'pet bedding', 'horse feed', 'chaff', 'horse treats', 'pony nuts', 'chicken feed',
     'chook food', 'chook pellets', 'layer pellets', 'laying pellets', 'layer mash', 'scratch mix', 'chicken scratch', 'poultry feed', 'duck feed', 'chicken grit',
-    'shell grit', 'oyster grit', 'mealworms', 'live mealworms', 'crickets', 'live crickets', 'reptile food', 'lizard food', 'bearded dragon food', 'turtle food',
+    'shell grit', 'oyster grit', 'mealworms', 'live mealworms', 'feeder crickets', 'live crickets', 'live crickets', 'reptile food', 'lizard food', 'bearded dragon food', 'turtle food',
     'tortoise food', 'frog food', 'gecko food', 'snake food', 'pinky mice', 'heat lamp reptile', 'reptile substrate', 'reptile bedding', 'aquarium plants', 'aquarium decor',
     'aquarium ornaments',
   ],
   Household: [
+    'dishwashing', 'dishwashing detergent',
     'kitchen tidy bags', 'kitchen tidy liners', 'drawstring bags', 'tie handle bags', 'tall kitchen bags', 'dog poo bags household', 'glad bake', 'glad bake paper', 'glad zip', 'glad storage bags',
     'glad kitchen tidy', 'glad lock', 'glad alfoil', 'glad baking tray liners', 'glad oven bags', 'glad cooking bags', 'glad cling n seal', 'saran wrap', 'food wrap', 'kitchen wrap',
     'beeswax wrap', 'reusable food wrap', 'reusable wrap', 'silicone wrap', 'silicone lids', 'stretch lids', 'food covers', 'microwave cover', 'splatter guard', 'splatter cover',

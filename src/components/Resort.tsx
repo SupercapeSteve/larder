@@ -34,14 +34,27 @@ function useResortData(householdId: string) {
   const { list } = useDefaultList(householdId)
   const itemsQuery = useItems(list?.id)
   const rulesQuery = useCategoryRules(householdId)
+  // Read both from the server once on arrival, whatever the cache holds, and
+  // plan only after that has come back.
+  const [fresh, setFresh] = useState<'pending' | 'done' | 'failed'>('pending')
+  const { refetch: refetchItems } = itemsQuery
+  const { refetch: refetchRules } = rulesQuery
+  const listId = list?.id
+  useEffect(() => {
+    if (!listId) return
+    let live = true
+    setFresh('pending')
+    Promise.all([refetchItems({ throwOnError: true }), refetchRules({ throwOnError: true })]).then(
+      () => live && setFresh('done'),
+      () => live && setFresh('failed'),
+    )
+    return () => {
+      live = false
+    }
+  }, [listId, refetchItems, refetchRules])
   const ready =
-    Boolean(list) &&
-    rulesQuery.isSuccess &&
-    !rulesQuery.isFetching &&
-    itemsQuery.isSuccess &&
-    itemsQuery.isFetchedAfterMount &&
-    !itemsQuery.isFetching
-  const failed = itemsQuery.isError || rulesQuery.isError
+    fresh === 'done' && Boolean(list) && rulesQuery.isSuccess && itemsQuery.isSuccess && !rulesQuery.isFetching
+  const failed = fresh === 'failed' || itemsQuery.isError || rulesQuery.isError
   return {
     listId: list?.id ?? '',
     items: itemsQuery.data ?? [],

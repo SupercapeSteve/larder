@@ -647,11 +647,37 @@ function buildIndex(): { phrases: Map<string, Category>; words: string[]; maxLen
   return { phrases, words, maxLen }
 }
 
-const INDEX = buildIndex()
+type Lexicon = {
+  index: ReturnType<typeof buildIndex>
+  /** Single-word phrases. */
+  known: ReadonlySet<string>
+  /**
+   * Every word the catalog uses anywhere, alone or inside a phrase. A word in
+   * here is a real word, not a typo, so it is never "corrected" into a
+   * look-alike: "switch" is not "swatch", "masala" is not "marsala".
+   */
+  vocab: ReadonlySet<string>
+}
+
+let lexicon: Lexicon | null = null
+
+/** Built on first use rather than at import, so it costs nothing at startup. */
+function lex(): Lexicon {
+  if (lexicon) return lexicon
+  const index = buildIndex()
+  const keys = [...index.phrases.keys()]
+  lexicon = {
+    index,
+    known: new Set(keys.filter((key) => !key.includes(' '))),
+    vocab: new Set(keys.flatMap((key) => key.split(' '))),
+  }
+  return lexicon
+}
 
 /** How many distinct phrases the catalog recognises. */
-export const CATALOG_SIZE = INDEX.phrases.size
-const KNOWN_WORDS = new Set([...INDEX.phrases.keys()].filter((key) => !key.includes(' ')))
+export function catalogSize(): number {
+  return lex().index.phrases.size
+}
 
 /** Words that change the aisle of whatever they describe. */
 const NOT_FROZEN: ReadonlySet<Category> = new Set<Category>(['Pets', 'Household', 'Health', 'Baby', 'Alcohol'])
@@ -708,12 +734,12 @@ const NEVER_CORRECT = new Set([
 ])
 
 function closestWord(token: string): string | null {
-  if (NEVER_CORRECT.has(token) || AMBIGUOUS_ALONE.has(token)) return null
+  if (NEVER_CORRECT.has(token) || AMBIGUOUS_ALONE.has(token) || lex().vocab.has(token)) return null
   const budget = typoBudget(token.length)
   if (budget === 0) return null
   let best: string | null = null
   let bestDistance = budget + 1
-  for (const word of INDEX.words) {
+  for (const word of lex().index.words) {
     if (Math.abs(word.length - token.length) > budget) continue
     // Typos almost never change the first letter; checking it keeps "pear"
     // from becoming "beer" and makes the scan cheap.
@@ -735,8 +761,8 @@ type Match = { length: number; end: number; category: Category }
 function bestMatch(tokens: readonly string[]): Match | null {
   let best: Match | null = null
   for (let start = 0; start < tokens.length; start++) {
-    for (let length = Math.min(INDEX.maxLen, tokens.length - start); length >= 1; length--) {
-      const category = INDEX.phrases.get(tokens.slice(start, start + length).join(' '))
+    for (let length = Math.min(lex().index.maxLen, tokens.length - start); length >= 1; length--) {
+      const category = lex().index.phrases.get(tokens.slice(start, start + length).join(' '))
       if (!category) continue
       const match = { length, end: start + length - 1, category }
       if (
@@ -769,7 +795,7 @@ function joinedMatch(tokens: readonly string[]): Match | null {
   let best: Match | null = null
   for (let i = 0; i + 1 < tokens.length; i++) {
     const joined = singular(tokens[i] + tokens[i + 1])
-    if (!INDEX.phrases.has(joined)) continue
+    if (!lex().index.phrases.has(joined)) continue
     const match = bestMatch([...tokens.slice(0, i), joined, ...tokens.slice(i + 2)])
     if (!match) continue
     const start = match.end - match.length + 1
@@ -793,11 +819,11 @@ function splitMatch(tokens: readonly string[]): Match | null {
   }
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i]
-    if (token.length < 7 || KNOWN_WORDS.has(token)) continue
+    if (token.length < 7 || lex().known.has(token)) continue
     for (let cut = 3; cut <= token.length - 3; cut++) {
       const left = token.slice(0, cut)
       const right = singular(token.slice(cut))
-      if (INDEX.phrases.has(`${left} ${right}`) || (KNOWN_WORDS.has(left) && KNOWN_WORDS.has(right))) {
+      if (lex().index.phrases.has(`${left} ${right}`) || (lex().known.has(left) && lex().known.has(right))) {
         consider([...tokens.slice(0, i), left, right, ...tokens.slice(i + 1)])
       }
     }

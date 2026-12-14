@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Compass, X } from 'lucide-react'
 import { ItemRow } from '@/components/ItemRow'
@@ -208,11 +208,26 @@ function reducedMotion(): boolean {
  */
 export function Tour({ open, onClose }: { open: boolean; onClose: () => void }) {
   useScrollLock(open)
-  const steps = useMemo(
-    () => (open ? STEPS.filter((s) => !s.target || findTarget(s.target)) : []),
-    [open],
-  )
+  // Which steps have something to point at, decided after the screen has
+  // rendered (opened from Settings, the tour mounts with the list itself).
+  const [steps, setSteps] = useState<readonly Step[]>([])
   const [index, setIndex] = useState(0)
+  useLayoutEffect(() => {
+    if (!open) {
+      setSteps([])
+      return
+    }
+    const pick = () => STEPS.filter((s) => !s.target || findTarget(s.target))
+    setSteps(pick())
+    // One more look a frame later, for anything that mounts a beat behind.
+    const frame = requestAnimationFrame(() => {
+      setSteps((current) => {
+        const next = pick()
+        return next.length > current.length ? next : current
+      })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [open])
   const [rect, setRect] = useState<Rect | null>(null)
   const [viewport, setViewport] = useState({ w: 0, h: 0 })
   const bubbleRef = useRef<HTMLDivElement>(null)

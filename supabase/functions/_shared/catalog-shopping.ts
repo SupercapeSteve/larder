@@ -190,6 +190,7 @@ export const MORE_SHOPPING: Readonly<Record<string, readonly string[]>> = {
     'hygrometer', 'room thermometer', 'indoor thermometer', 'weather station', 'air quality monitor', 'co2 monitor', 'carbon monoxide detector', 'air purifier filter', 'hepa filter', 'essential oil diffuser', 'nebuliser',
   ],
   Electronics: [
+    'desktop', 'desktop computer',
     'iphone 15 plus', 'iphone 16 plus', 'iphone mini', 'samsung galaxy', 'galaxy s21', 'galaxy s22', 'galaxy s23', 'galaxy s24', 'galaxy s25', 'galaxy s26', 'galaxy a15',
     'galaxy a16', 'galaxy a25', 'galaxy a35', 'galaxy a55', 'galaxy a54', 'galaxy a14', 'galaxy z fold', 'galaxy z flip', 'galaxy fold', 'galaxy flip', 'galaxy note',
     'galaxy tab', 'galaxy watch', 'galaxy watch 7', 'galaxy watch 8', 'galaxy buds', 'galaxy ring', 'galaxy book', 'google pixel', 'pixel 6', 'pixel 7', 'pixel 8',
@@ -608,6 +609,7 @@ export const MORE_SHOPPING: Readonly<Record<string, readonly string[]>> = {
     'mothers day', 'fathers day',
   ],
   'Sports & Outdoors': [
+    'cricket',
     'swimming goggles', 'swim goggles', 'prescription goggles', 'shin guards', 'goalkeeper gloves', 'goalie gloves', 'goal posts', 'soccer goal', 'mini goal', 'rebound net', 'football pump',
     'ball pump', 'inflation needle', 'ball carrier', 'rugby balls', 'rugby headgear', 'rugby tee', 'kicking tee', 'rugby shorts', 'touch rugby', 'tag belts', 'tag rugby',
     'footy', 'footy boots', 'gum shield', 'gumshield', 'cricket gloves', 'batting gloves', 'batting pads', 'cricket pads', 'cricket helmet', 'cricket box', 'cricket stumps',

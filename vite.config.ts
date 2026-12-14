@@ -26,6 +26,19 @@ export default defineConfig({
   define: {
     __APP_BUILD_ID__: JSON.stringify(BUILD_ID),
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // The item catalog is big and changes rarely: its own file keeps its
+        // hash between releases, so the browser doesn't download it again for
+        // every app update.
+        manualChunks(id) {
+          if (/supabase[\\/]functions[\\/]_shared[\\/]catalog/.test(id)) return 'catalog'
+          return undefined
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     versionManifestPlugin(BUILD_ID),

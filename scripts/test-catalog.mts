@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs'
-import { CATALOG_SIZE, UNKNOWN_EXTRA_CATEGORIES, classify, matchListName, requestedList, splitForWhom, splitItems, stripRequest } from '../supabase/functions/_shared/catalog.ts'
+import { catalogSize, UNKNOWN_EXTRA_CATEGORIES, classify, matchListName, requestedList, splitForWhom, splitItems, stripRequest } from '../supabase/functions/_shared/catalog.ts'
 import { LIST_TEMPLATES } from '../src/lib/listTemplates.ts'
 const cases: Array<[string, string]> = [
   ['shampoo','Health'],['ham','Deli'],['eggplant','Produce'],['eggs','Dairy'],['chocolate milk','Dairy'],
@@ -58,7 +58,7 @@ for (const file of readdirSync(caseDir).filter((f) => f.endsWith('.json')).sort(
 // Compound words written either way.
 cases.push(['tooth brush', 'Health'], ['toothbrush', 'Health'], ['dishsoap', 'Household'], ['weetbix', 'Pantry'])
 if (UNKNOWN_EXTRA_CATEGORIES.length > 0) { console.log('UNKNOWN CATEGORIES', UNKNOWN_EXTRA_CATEGORIES); process.exitCode = 1 }
-console.log(`catalog knows ${CATALOG_SIZE} phrases`)
+console.log(`catalog knows ${catalogSize()} phrases`)
 let fail = 0
 for (const [name, want] of cases) { const got = classify(name); if (want === '!Other' ? got === 'Other' : got !== want) { fail++; console.log('FAIL', name, '->', got, 'want', want) } }
 console.log(`${cases.length - fail}/${cases.length} pass`)

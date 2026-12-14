@@ -56,7 +56,7 @@ const RESORT_RULES = [
 ]
 
 export default function DevMotion() {
-  const [sheet, setSheet] = useState<'confirm' | 'role' | 'staples' | 'templates' | 'resort' | 'tour' | 'offer' | null>(null)
+  const [sheet, setSheet] = useState<'confirm' | 'role' | 'staples' | 'templates' | 'resort' | 'tour' | 'offer' | null>(() => (new URLSearchParams(location.search).has('tour') ? 'tour' : null))
   const [template, setTemplate] = useState<ListTemplate | null>(null)
   const [skeleton, setSkeleton] = useState(false)
   const [devSwitch, setDevSwitch] = useState(true)
