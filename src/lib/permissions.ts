@@ -46,6 +46,7 @@ export const CAPABILITIES = [
   { key: 'rotateCode', label: 'Change the invite code', min: 'admin' },
   { key: 'renameHousehold', label: 'Rename the household', min: 'admin' },
   { key: 'removeMembers', label: 'Remove members', min: 'admin' },
+  { key: 'resortItems', label: 'Re-sort the whole list into aisles', min: 'admin' },
   { key: 'removeAdmins', label: 'Remove an admin', min: 'owner' },
   { key: 'changeRoles', label: "Change people's roles", min: 'owner' },
 ] as const satisfies ReadonlyArray<{ key: string; label: string; min: Role }>

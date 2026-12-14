@@ -27,6 +27,19 @@ export const highlightImportance = (h: Highlight): Importance => (typeof h === '
 
 export const PATCH_NOTES: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: '1.12.0',
+    date: 'December 2026',
+    title: 'A guided tour, and smarter aisles',
+    summary: 'A one-minute tour of the app, a much bigger item catalog, and a one-tap re-sort for admins.',
+    highlights: [
+      { text: 'New guided tour: a one-minute walk through adding, ticking, lists, households and settings, with practice items to try. Take it any time from Settings → Take the tour.', importance: 3 },
+      { text: 'Larder now recognises over 18,000 things (up from about 2,400), from every kind of grocery to gifts, gadgets and hardware, including local names and brands from around the world.', importance: 3 },
+      { text: 'Admins can re-sort the whole list: Household settings → Re-sort items. You review every move first, and your household’s own corrections are kept unless you choose to forget them.', importance: 2 },
+      { text: 'Compound words work either way: “tooth brush” or “toothbrush”, “dish soap” or “dishsoap”.', importance: 1 },
+      { text: 'Switches look right again: a proper pill with a smooth knob, in your colour.', importance: 1 },
+    ],
+  },
+  {
     version: '1.11.0',
     date: 'December 2026',
     title: '“Only me” lists',

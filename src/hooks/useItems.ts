@@ -577,3 +577,65 @@ export function useClearChecked(listId: string) {
     },
   })
 }
+
+/** One item moving to another aisle; `to` may be null/any string for Undo. */
+export type CategoryMove = { item: Item; to: string | null }
+
+export const RESORT_OFFLINE_MESSAGE = 'Re-sorting needs a connection. Try again when you’re back online.'
+
+/**
+ * Move many items to new aisles in a handful of requests (one per target aisle
+ * and previous value, 100 ids at a time). Only the category is written, and
+ * only where it still holds the value we planned from, so an edit someone made
+ * in the meantime is never overwritten. Online only: a bulk change replayed
+ * later from the outbox could undo hours of other people's work.
+ */
+export function useMoveItemCategories(listId: string) {
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (moves: CategoryMove[]): Promise<number> => {
+      if (moves.length === 0) return 0
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new Error(RESORT_OFFLINE_MESSAGE)
+      }
+      const groups = new Map<string, { from: string | null; to: string | null; ids: string[] }>()
+      for (const { item, to } of moves) {
+        const key = JSON.stringify([item.category, to])
+        const group = groups.get(key)
+        if (group) group.ids.push(item.id)
+        else groups.set(key, { from: item.category, to, ids: [item.id] })
+      }
+      let moved = 0
+      for (const { from, to, ids } of groups.values()) {
+        for (let i = 0; i < ids.length; i += 100) {
+          let query = supabase.from('items').update({ category: to }).in('id', ids.slice(i, i + 100))
+          query = from === null ? query.is('category', null) : query.eq('category', from)
+          const { data, error } = await query.select('id')
+          if (error) {
+            throw new Error(isConnectivityError(error) ? RESORT_OFFLINE_MESSAGE : rpcErrorMessage(error))
+          }
+          moved += data?.length ?? 0
+        }
+      }
+      return moved
+    },
+    onMutate: async (moves) => {
+      for (const { item } of moves) beginLocalWrite(item.id)
+      await client.cancelQueries({ queryKey: qk.items(listId) })
+      const previous = client.getQueryData<Item[]>(qk.items(listId))
+      const now = new Date().toISOString()
+      for (const { item, to } of moves) upsertItemInCache(client, listId, { ...item, category: to, updated_at: now })
+      return { previous }
+    },
+    onError: (_error, _moves, context) => {
+      if (context?.previous) client.setQueryData(qk.items(listId), context.previous)
+    },
+    onSettled: (_data, _error, moves) => {
+      for (const { item } of moves) endLocalWrite(item.id)
+      // Some groups may have landed before a failure, or been skipped because
+      // someone changed the item first: read back the truth either way.
+      void client.invalidateQueries({ queryKey: qk.items(listId) })
+    },
+  })
+}

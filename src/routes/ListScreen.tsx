@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, Fragment } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from 'react'
 import { animateList, pauseListMotion } from '@/lib/listMotion'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { Link, useTransitionNavigate } from '@/components/Link'
@@ -21,6 +21,7 @@ import { Avatar } from '@/components/Avatar'
 import { StaplesSheet } from '@/components/StaplesSheet'
 import { SublistSheet, type SublistFormSubmit } from '@/components/SublistSheet'
 import { HouseholdSwitcher } from '@/components/HouseholdSwitcher'
+import { Tour, TourOffer, markTourOffered, useTourOffer } from '@/components/Tour'
 import { TemplatePicker } from '@/components/TemplatePicker'
 import { ProgressRing } from '@/components/ProgressRing'
 import { lastListOf, listFromSearch, rememberList } from '@/lib/lastList'
@@ -163,6 +164,18 @@ export default function ListScreen() {
   const savedSublist = useRef(false)
   const [pickingTemplate, setPickingTemplate] = useState(false)
   const [switchingHousehold, setSwitchingHousehold] = useState(false)
+
+  // The guided tour: started from Settings (?tour=1), or offered once.
+  const [touring, setTouring] = useState(() => searchParams.get('tour') === '1')
+  const [offerClosed, setOfferClosed] = useState(false)
+  const screenReady =
+    Boolean(householdsQuery.data?.some((h) => h.id === householdId)) && !listQuery.isPending && !itemsQuery.isPending && !membersQuery.isPending
+  const offerDue = useTourOffer(user?.id ?? null, screenReady && !touring)
+  const isNewAccount = user?.created_at ? Date.now() - Date.parse(user.created_at) < 3 * 86_400_000 : false
+  const closeOffer = useCallback(() => {
+    if (user) markTourOffered(user.id)
+    setOfferClosed(true)
+  }, [user])
   const [showStaples, setShowStaples] = useState(false)
   const [editing, setEditing] = useState<Item | null>(null)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
@@ -180,10 +193,11 @@ export default function ListScreen() {
   }, [household])
 
   useEffect(() => {
-    if (!searchParams.has('new') && !searchParams.has('list')) return
+    if (!searchParams.has('new') && !searchParams.has('list') && !searchParams.has('tour')) return
     const url = new URL(window.location.href)
     url.searchParams.delete('new')
     url.searchParams.delete('list')
+    url.searchParams.delete('tour')
     window.history.replaceState(window.history.state, '', url.pathname + url.search)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -752,6 +766,7 @@ export default function ListScreen() {
         className="tap -ml-1.5 shrink-0 rounded-xl transition-transform active:scale-95"
         aria-label="All lists"
         title="All lists"
+        data-tour="tiles"
       >
         <span className="icon-tile tile-accent" aria-hidden>
           <LayoutGrid className="h-[18px] w-[18px]" />
@@ -763,6 +778,7 @@ export default function ListScreen() {
           onClick={() => setSwitchingHousehold(true)}
           className="-ml-1 flex max-w-full items-center gap-1 rounded-lg px-1 text-left hover:bg-larder-100 dark:hover:bg-larder-800/70"
           aria-label={`${household?.name ?? 'Household'}. Switch household`}
+          data-tour="household"
         >
           <h1 className="truncate text-lg font-bold leading-tight tracking-tight min-[380px]:text-xl">
             {household?.name ?? 'Groceries'}
@@ -775,6 +791,7 @@ export default function ListScreen() {
         to={`/h/${householdId}/household`}
         className="tap shrink-0 rounded-xl text-larder-600 dark:text-larder-400"
         aria-label="Household settings"
+        data-tour="household-settings"
       >
         <Settings className="h-5 w-5" aria-hidden />
       </Link>
@@ -782,6 +799,7 @@ export default function ListScreen() {
         to="/account"
         className="tap -mr-1.5 shrink-0 gap-2 rounded-xl px-1.5 text-larder-900 hover:bg-larder-100 dark:text-larder-100 dark:hover:bg-larder-800/70"
         aria-label={myDisplayName ? `Your settings (${myDisplayName})` : 'Your settings'}
+        data-tour="account"
       >
         <Avatar
           userId={user?.id ?? null}
@@ -812,6 +830,7 @@ export default function ListScreen() {
             <div
               role="tablist"
               aria-label="Lists"
+              data-tour="pills"
               className="scroll-x-pills -mx-1 flex min-w-0 items-center gap-1.5 px-1 py-0.5 lg:flex-1"
             >
               {sublists.length > 0 ? (
@@ -891,7 +910,7 @@ export default function ListScreen() {
           ) : null}
 
           {showSearch ? (
-            <div className="relative w-full lg:w-64 xl:w-72">
+            <div className="relative w-full lg:w-64 xl:w-72" data-tour="find">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-larder-400"
                 aria-hidden
@@ -1467,6 +1486,23 @@ export default function ListScreen() {
         open={switchingHousehold}
         onClose={() => setSwitchingHousehold(false)}
         currentId={householdId}
+      />
+
+      <TourOffer
+        open={offerDue && !offerClosed && !touring}
+        isNewAccount={isNewAccount}
+        onDecline={closeOffer}
+        onStart={() => {
+          closeOffer()
+          setTouring(true)
+        }}
+      />
+      <Tour
+        open={touring && screenReady}
+        onClose={() => {
+          if (user) markTourOffered(user.id)
+          setTouring(false)
+        }}
       />
 
       <ConfirmDialog

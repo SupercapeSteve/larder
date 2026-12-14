@@ -62,7 +62,7 @@ export function AddItemBar({
     : 'Add an item…'
 
   return (
-    <form onSubmit={submit} className="py-2">
+    <form onSubmit={submit} className="py-2" data-tour="add">
       {multiParts.length > 1 ? (
         <p className="truncate px-1 pb-1.5 text-xs text-larder-600 dark:text-larder-400" aria-live="polite">
           Adding {multiParts.length} items{activeSublist ? ` to ${activeSublist.name}` : ''}

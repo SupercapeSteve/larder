@@ -128,27 +128,44 @@ export function ToggleRow({
         ) : null}
       </span>
 
-      {/* A real checkbox under the hood: keyboard, screen readers and form
-          semantics all come for free, and the visual switch is just styling. */}
-      <button
-        id={id}
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-describedby={description ? `${id}-desc` : undefined}
-        onClick={() => onChange(!checked)}
-        className={`tap relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors ${
-          checked ? 'bg-larder-600 dark:bg-larder-500' : 'bg-larder-300 dark:bg-larder-700'
-        }`}
-        style={{ minWidth: 51, minHeight: 44 }}
-      >
-        <span
-          aria-hidden
-          className="absolute left-0 top-1/2 block h-[27px] w-[27px] -translate-y-1/2 rounded-full bg-white shadow transition-transform"
-          style={{ transform: `translate(${checked ? 22 : 2}px, -50%)` }}
-        />
-      </button>
+      <Switch id={id} checked={checked} onChange={onChange} describedBy={description ? `${id}-desc` : undefined} />
     </div>
+  )
+}
+
+/**
+ * An iOS-style switch. The button is an invisible 44px tap target; the visible
+ * 51x31 track sits centred inside it (sizing the track itself to the tap target
+ * stretched it into a lozenge with an off-centre knob).
+ */
+export function Switch({
+  id,
+  checked,
+  onChange,
+  describedBy,
+  label,
+}: {
+  id?: string
+  checked: boolean
+  onChange: (next: boolean) => void
+  describedBy?: string
+  label?: string
+}) {
+  return (
+    <button
+      id={id}
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      aria-describedby={describedBy}
+      onClick={() => onChange(!checked)}
+      className="switch tap -my-1.5 shrink-0 rounded-full"
+    >
+      <span aria-hidden className="switch-track" data-on={checked ? '' : undefined}>
+        <span className="switch-knob" />
+      </span>
+    </button>
   )
 }
 

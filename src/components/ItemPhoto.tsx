@@ -4,24 +4,8 @@ import { Camera, ImageOff, Loader2, Trash2, X } from 'lucide-react'
 import { useSheet } from '@/components/sheet'
 import { usePhotoUrl, useRemoveItemPhoto, useSetItemPhoto } from '@/hooks/useItemPhotos'
 import { PHOTO_OFFLINE_MESSAGE } from '@/lib/itemPhotos'
+import { useOnline } from '@/hooks/useOnline'
 import type { Item } from '@/types/database'
-
-function useOnline(): boolean {
-  const [online, setOnline] = useState(() =>
-    typeof navigator === 'undefined' ? true : navigator.onLine !== false,
-  )
-  useEffect(() => {
-    const up = () => setOnline(true)
-    const down = () => setOnline(false)
-    window.addEventListener('online', up)
-    window.addEventListener('offline', down)
-    return () => {
-      window.removeEventListener('online', up)
-      window.removeEventListener('offline', down)
-    }
-  }, [])
-  return online
-}
 
 /**
  * A small square thumbnail for a list row. Tapping it opens the photo full

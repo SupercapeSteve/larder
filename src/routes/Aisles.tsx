@@ -22,11 +22,11 @@ import {
   CATEGORY_DESCRIPTION,
   CATEGORY_EMOJI,
   CATEGORY_ORDER,
-  categorise,
   toCategory,
   type Category,
 } from '@/lib/categories'
 import { can } from '@/lib/permissions'
+import { ResortSection } from '@/components/Resort'
 import type { Item } from '@/types/database'
 
 /**
@@ -52,26 +52,6 @@ export default function Aisles() {
   const household = householdsQuery.data?.find((h) => h.id === householdId)
   const items = itemsQuery.data ?? []
   const rules = rulesQuery.data ?? []
-
-  // Items filed before the current catalog (or typed in a way it now reads
-  // better). Household rules still win, so anything moved by hand stays put.
-  const misfiled = useMemo(
-    () =>
-      items
-        .map((item) => ({ item, better: categorise(item.name, rules) }))
-        .filter(({ item, better }) => better !== 'Other' && better !== toCategory(item.category)),
-    [items, rules],
-  )
-
-  function resortAll() {
-    for (const { item, better } of misfiled) {
-      updateItem.mutate({
-        item,
-        edits: { name: item.name, quantity: item.quantity, category: better, note: item.note },
-      })
-    }
-    showToast({ message: `Moved ${misfiled.length} ${misfiled.length === 1 ? 'item' : 'items'} to a better aisle.` })
-  }
 
   const grouped = useMemo(() => {
     const map = new Map<Category, Item[]>()
@@ -158,26 +138,7 @@ export default function Aisles() {
           title="Where everything goes"
           subtitle={`${items.length} ${items.length === 1 ? 'item' : 'items'} across ${usedCategories.length} ${usedCategories.length === 1 ? 'aisle' : 'aisles'}. Move one and Larder remembers.`}
         />
-        {canEdit && misfiled.length > 0 ? (
-          <section className="card p-4 min-[380px]:p-5">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-larder-950 dark:text-larder-50">
-              <Wand2 className="h-4 w-4 text-larder-600 dark:text-larder-400" aria-hidden />
-              {misfiled.length} {misfiled.length === 1 ? 'item looks' : 'items look'} misfiled
-            </h2>
-            <ul className="mt-2 space-y-1 text-xs text-larder-600 dark:text-larder-400">
-              {misfiled.slice(0, 5).map(({ item, better }) => (
-                <li key={item.id} className="truncate">
-                  <span className="font-medium text-larder-800 dark:text-larder-200">{item.name}</span>:{' '}
-                  {toCategory(item.category)} → {CATEGORY_EMOJI[better]} {better}
-                </li>
-              ))}
-              {misfiled.length > 5 ? <li>and {misfiled.length - 5} more</li> : null}
-            </ul>
-            <button type="button" className="btn-primary mt-3 w-full min-[380px]:w-auto" onClick={resortAll}>
-              Move {misfiled.length === 1 ? 'it' : 'them all'}
-            </button>
-          </section>
-        ) : null}
+        {can(household.role, 'resortItems') ? <ResortSection householdId={household.id} /> : null}
 
         {items.length === 0 ? (
           <p className="card px-4 py-8 text-center text-sm text-larder-600 dark:text-larder-400">

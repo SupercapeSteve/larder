@@ -138,19 +138,61 @@ export type CategoryRule = {
  * (so a rule for "ham" never catches "shampoo"), and the longest rule wins.
  */
 export function categorise(name: string, rules: readonly CategoryRule[] = []): Category {
-  if (rules.length > 0) {
-    const words = ` ${tokenize(name).join(' ')} `
-    let best: { length: number; category: Category } | null = null
-    for (const rule of rules) {
-      const keyword = tokenize(rule.keyword).join(' ')
-      if (keyword.length === 0 || !words.includes(` ${keyword} `)) continue
-      if (!best || keyword.length > best.length) {
-        best = { length: keyword.length, category: toCategory(rule.category) }
-      }
-    }
-    if (best) return best.category
+  const rule = matchRule(name, rules)
+  return rule ? toCategory(rule.category) : classify(name)
+}
+
+/** The household rule that decides this name's aisle, if any (longest wins). */
+export function matchRule<R extends CategoryRule>(name: string, rules: readonly R[]): R | null {
+  if (rules.length === 0) return null
+  const words = ` ${tokenize(name).join(' ')} `
+  let best: { length: number; rule: R } | null = null
+  for (const rule of rules) {
+    const keyword = tokenize(rule.keyword).join(' ')
+    if (keyword.length === 0 || !words.includes(` ${keyword} `)) continue
+    if (!best || keyword.length > best.length) best = { length: keyword.length, rule }
   }
-  return classify(name)
+  return best?.rule ?? null
+}
+
+/* ── Re-sorting ───────────────────────────────────────────────────────────── */
+
+export type ResortMove<T> = { item: T; from: Category; to: Category }
+/** A household correction that disagrees with what Larder would choose. */
+export type Disagreement<R> = { rule: R; ruleSays: Category; larderSays: Category }
+
+/**
+ * Items whose aisle no longer matches what Larder (plus the household's own
+ * corrections) would choose. Never moves anything INTO Other: if the catalog
+ * has no opinion, whatever someone picked stays.
+ *
+ * `ignoring` lists rules to set aside (corrections being undone), so their
+ * items fall back to the catalog.
+ */
+export function planResort<T extends { name: string; category: string | null }, R extends CategoryRule>(
+  items: readonly T[],
+  rules: readonly R[],
+  ignoring: ReadonlySet<R> = new Set(),
+): ResortMove<T>[] {
+  const active = ignoring.size > 0 ? rules.filter((r) => !ignoring.has(r)) : rules
+  const moves: ResortMove<T>[] = []
+  for (const item of items) {
+    const to = categorise(item.name, active)
+    const from = toCategory(item.category)
+    if (to !== 'Other' && to !== from) moves.push({ item, from, to })
+  }
+  return moves
+}
+
+/** Corrections whose aisle differs from the catalog's own (confident) answer. */
+export function ruleDisagreements<R extends CategoryRule>(rules: readonly R[]): Disagreement<R>[] {
+  const out: Disagreement<R>[] = []
+  for (const rule of rules) {
+    const larderSays = classify(rule.keyword)
+    const ruleSays = toCategory(rule.category)
+    if (larderSays !== 'Other' && larderSays !== ruleSays) out.push({ rule, ruleSays, larderSays })
+  }
+  return out
 }
 
 /** Narrow a free-text column value from the database back to a Category. */

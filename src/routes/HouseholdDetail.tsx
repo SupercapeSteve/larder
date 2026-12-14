@@ -35,6 +35,7 @@ import {
 } from '@/hooks/useHouseholds'
 import { useRealtimeProfiles } from '@/hooks/useRealtimeProfiles'
 import { RoleSheet } from '@/components/RoleSheet'
+import { ResortSection } from '@/components/Resort'
 import { can, canActOn, ROLE_LABEL, ROLE_SUMMARY, type Role } from '@/lib/permissions'
 import { copyToClipboard } from '@/lib/clipboard'
 import { LAST_HOUSEHOLD_KEY, removeLocal } from '@/lib/storage'
@@ -158,6 +159,8 @@ export default function HouseholdDetail() {
             currency={household.currency ?? null}
             canEdit={can(myRole, 'renameHousehold')}
           />
+
+          {can(myRole, 'resortItems') ? <ResortSection householdId={household.id} /> : null}
 
           {/* ── Join code ─────────────────────────────────────────────────── */}
           {can(myRole, 'seeCode') ? (

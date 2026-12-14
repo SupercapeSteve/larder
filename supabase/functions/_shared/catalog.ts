@@ -3,7 +3,8 @@
  *
  * Shared verbatim by the web app (src/lib/categories.ts) and the Siri edge
  * function, so an item lands in the same aisle however it was added. Pure
- * TypeScript with no imports, because it has to run under both Vite and Deno.
+ * TypeScript, importing only its sibling phrase files (catalog-food.ts,
+ * catalog-shopping.ts) with explicit .ts paths, so it runs under Vite and Deno.
  *
  * How classification works:
  *  1. Normalise: lower-case, strip accents and punctuation, singularise each
@@ -15,8 +16,12 @@
  *     "chocolate milk" is milk, "milk chocolate" is chocolate.
  *  4. Modifiers override: "frozen" anything is Frozen, "canned"/"tinned" meat,
  *     fish or veg is Pantry, "dried" produce is Pantry.
- *  5. No match: tolerate a typo ("bannana", "brocoli", "yoghurt" spelt any way).
+ *  5. No match: try the words joined or split ("tooth brush" / "toothbrush",
+ *     "dishsoap" / "dish soap"), then tolerate a typo ("bannana", "brocoli").
  */
+
+import { MORE_FOOD } from './catalog-food.ts'
+import { MORE_SHOPPING } from './catalog-shopping.ts'
 
 export const CATEGORIES = [
   'Produce',
@@ -587,13 +592,50 @@ const CATALOG: Record<Exclude<Category, 'Other'>, readonly string[]> = {
 
 /* ── Index ────────────────────────────────────────────────────────────────── */
 
+const KNOWN_CATEGORIES = new Set<string>(CATEGORIES)
+
+/** Category names in the extension files that don't exist (should be none). */
+export const UNKNOWN_EXTRA_CATEGORIES: readonly string[] = [MORE_FOOD, MORE_SHOPPING]
+  .flatMap((source) => Object.keys(source))
+  .filter((key) => !KNOWN_CATEGORIES.has(key) || key === 'Other')
+
+/**
+ * Ordinary words the extension files list alone (as a brand, a regional name
+ * or a cut) that mean something else too often to decide an aisle by
+ * themselves: "green", "bell", "power", "runner", "axe". Phrases containing
+ * them still count ("green tea", "bell pepper"); the main CATALOG is unaffected.
+ */
+const AMBIGUOUS_ALONE = new Set([
+  'single', 'croc', 'smoky', 'parse', 'uni', 'gem', 'green', 'equal', 'frank', 'prince', 'jordan',
+  'power', 'elbow', 'skip', 'lay', 'walker', 'smith', 'bounce', 'mound', 'paul', 'jacob', 'emerge',
+  'bell', 'grant', 'ridge', 'monte', 'norton', 'hardy', 'truly', 'murphy', 'lancer', 'grave', 'mac',
+  'gordon', 'lark', 'patron', 'beck', 'axe', 'harry', 'hall', 'bic', 'nana', 'nan', 'burn', 'baker',
+  'pal', 'dine', 'iam', 'regina', 'origin', 'pond', 'runner', 'beat', 'band', 'bond',
+  'pump', 'doc', 'van', 'brook', 'trunk', 'stole', 'shrug', 'brace', 'metal', 'stone',
+  'reader', 'proud', 'claire', 'putty', 'tinder', 'mantle', 'billy', 'annual', 'scott', 'thrive',
+  'plane', 'hawk', 'meth', 'scribe', 'baba', 'valor', 'kand', 'ramp', 'rachel', 'astro', 'flora',
+  'ling', 'chum', 'shout', 'fringe', 'loc', 'nar', 'campo', 'ona', 'lupa', 'merlo', 'ors', 'kim',
+  'gim', 'toma', 'niva', 'nando', 'brain', 'tack', 'mesh', 'snip', 'echo', 'decor', 'ninja', 'chilly',
+  'bath', 'desk', 'drawer', 'poster', 'quilt', 'iron', 'tray', 'bin', 'timer', 'tie', 'clip',
+  'button', 'staple', 'origin', 'skip', 'flor', 'goon', 'steen', 'hansa', 'torre', 'alamo',
+])
+
 function buildIndex(): { phrases: Map<string, Category>; words: string[]; maxLen: number } {
   const phrases = new Map<string, Category>()
   let maxLen = 1
-  for (const [category, entries] of Object.entries(CATALOG) as Array<[Category, readonly string[]]>) {
+  // The main list first, so its deliberate placements always win; the
+  // extension files only add phrases it doesn't have.
+  const sources = [CATALOG, MORE_FOOD, MORE_SHOPPING] as ReadonlyArray<Readonly<Record<string, readonly string[]>>>
+  const all = sources.flatMap((source) =>
+    (Object.entries(source) as Array<[string, readonly string[]]>).filter(([key]) => KNOWN_CATEGORIES.has(key) && key !== 'Other'),
+  ) as Array<[Category, readonly string[]]>
+  const extra = new Set<readonly string[]>([MORE_FOOD, MORE_SHOPPING].flatMap((s) => Object.values(s)))
+  for (const [category, entries] of all) {
+    const fromExtension = extra.has(entries)
     for (const entry of entries) {
       const tokens = tokenize(entry)
       if (tokens.length === 0) continue
+      if (fromExtension && tokens.length === 1 && AMBIGUOUS_ALONE.has(tokens[0])) continue
       const key = tokens.join(' ')
       // First writer wins, so a word listed under two aisles keeps the more
       // deliberate (earlier) placement rather than whichever came last.
@@ -607,7 +649,12 @@ function buildIndex(): { phrases: Map<string, Category>; words: string[]; maxLen
 
 const INDEX = buildIndex()
 
+/** How many distinct phrases the catalog recognises. */
+export const CATALOG_SIZE = INDEX.phrases.size
+const KNOWN_WORDS = new Set([...INDEX.phrases.keys()].filter((key) => !key.includes(' ')))
+
 /** Words that change the aisle of whatever they describe. */
+const NOT_FROZEN: ReadonlySet<Category> = new Set<Category>(['Pets', 'Household', 'Health', 'Baby', 'Alcohol'])
 const FROZEN_WORDS = new Set(['frozen', 'freezer'])
 const CANNED_WORDS = new Set(['canned', 'tinned', 'tin', 'can', 'jar', 'jarred'])
 const DRIED_WORDS = new Set(['dried', 'dehydrated'])
@@ -645,12 +692,23 @@ export function editDistance(a: string, b: string, max: number): number {
 
 /** How many typos a word of this length can carry and still be recognised. */
 export function typoBudget(length: number): number {
-  if (length < 4) return 0
+  // Four-letter words are one edit away from too much of a big catalog
+  // ("misc" → miso, "thin" → thins); only longer words get a typo allowance.
+  if (length < 5) return 0
   if (length < 8) return 1
   return 2
 }
 
+/** Filler words that are never "corrected" into an item. */
+const NEVER_CORRECT = new Set([
+  'thing', 'stuff', 'other', 'others', 'extra', 'extras', 'random', 'misc', 'miscellaneous', 'some',
+  'something', 'anything', 'everything', 'whatever', 'item', 'items', 'bits', 'bobs', 'odds', 'ends',
+  'please', 'thanks', 'maybe', 'later', 'again', 'more', 'another', 'small', 'large', 'medium', 'big',
+  'little', 'spare', 'gift', 'present', 'birthday', 'christmas', 'school', 'party', 'house', 'home',
+])
+
 function closestWord(token: string): string | null {
+  if (NEVER_CORRECT.has(token) || AMBIGUOUS_ALONE.has(token)) return null
   const budget = typoBudget(token.length)
   if (budget === 0) return null
   let best: string | null = null
@@ -694,12 +752,68 @@ function bestMatch(tokens: readonly string[]): Match | null {
   return best
 }
 
+/**
+ * People write compound words both ways: "tooth brush" / "toothbrush",
+ * "dishsoap" / "dish soap", "weetbix" / "weet bix".
+ */
+const better = (a: Match, b: Match | null) =>
+  !b || a.length > b.length || (a.length === b.length && a.end > b.end)
+
+/**
+ * Two neighbouring words that are really one ("tooth brush" → toothbrush).
+ * Scored in the original word positions, so the joined word counts as the two
+ * words it covers and competes fairly with ordinary matches: "kids tooth
+ * brush" is a toothbrush, not a brush.
+ */
+function joinedMatch(tokens: readonly string[]): Match | null {
+  let best: Match | null = null
+  for (let i = 0; i + 1 < tokens.length; i++) {
+    const joined = singular(tokens[i] + tokens[i + 1])
+    if (!INDEX.phrases.has(joined)) continue
+    const match = bestMatch([...tokens.slice(0, i), joined, ...tokens.slice(i + 2)])
+    if (!match) continue
+    const start = match.end - match.length + 1
+    const covers = start <= i && match.end >= i
+    const mapped: Match = {
+      category: match.category,
+      length: match.length + (covers ? 1 : 0),
+      end: match.end >= i ? match.end + 1 : match.end,
+    }
+    if (better(mapped, best)) best = mapped
+  }
+  return best
+}
+
+/** Long unknown words that are two known ones run together ("dishsoap"). */
+function splitMatch(tokens: readonly string[]): Match | null {
+  let best: Match | null = null
+  const consider = (candidate: readonly string[]) => {
+    const match = bestMatch(candidate)
+    if (match && (!best || match.length > best.length)) best = match
+  }
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]
+    if (token.length < 7 || KNOWN_WORDS.has(token)) continue
+    for (let cut = 3; cut <= token.length - 3; cut++) {
+      const left = token.slice(0, cut)
+      const right = singular(token.slice(cut))
+      if (INDEX.phrases.has(`${left} ${right}`) || (KNOWN_WORDS.has(left) && KNOWN_WORDS.has(right))) {
+        consider([...tokens.slice(0, i), left, right, ...tokens.slice(i + 1)])
+      }
+    }
+  }
+  return best
+}
+
 /** The built-in aisle for an item name, before any household corrections. */
 export function classify(name: string): Category {
   const tokens = tokenize(name)
   if (tokens.length === 0) return DEFAULT_CATEGORY
 
   let match = bestMatch(tokens)
+  const joined = joinedMatch(tokens)
+  if (joined && better(joined, match)) match = joined
+  if (!match) match = splitMatch(tokens)
   if (!match) {
     const corrected = tokens.map((token) => closestWord(token) ?? token)
     match = bestMatch(corrected)
@@ -708,7 +822,9 @@ export function classify(name: string): Category {
   const has = (set: ReadonlySet<string>) => tokens.some((token) => set.has(token))
   const base = match?.category ?? DEFAULT_CATEGORY
 
-  if (has(FROZEN_WORDS) && base !== 'Pets' && base !== 'Household') return 'Frozen'
+  // Frozen food goes to the freezer; a Frozen-themed doll or book does not.
+  const frozenable = base === 'Other' || (isGrocery(base) && !NOT_FROZEN.has(base))
+  if (has(FROZEN_WORDS) && frozenable) return 'Frozen'
   if (has(CANNED_WORDS) && (base === 'Produce' || base === 'Seafood' || base === 'Meat')) {
     return 'Pantry'
   }

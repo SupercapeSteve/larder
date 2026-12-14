@@ -6,6 +6,7 @@ import { useScrollLock } from '@/hooks/useScrollLock'
 import { SheetGrabber, useSheet } from '@/components/sheet'
 import { changesSince, CURRENT_VERSION, LAST_SEEN_VERSION_KEY, type SinceChange } from '@/lib/changelog'
 import { readLocal, writeLocal } from '@/lib/storage'
+import { WHATS_NEW_CLOSED_EVENT } from '@/components/Tour'
 
 const AUTH_PATHS = new Set([
   '/signin',
@@ -63,6 +64,8 @@ export function WhatsNewModal() {
   function dismiss() {
     writeLocal(LAST_SEEN_VERSION_KEY, CURRENT_VERSION)
     setOpen(false)
+    // The tour offer waits for this card so the two never stack.
+    window.dispatchEvent(new Event(WHATS_NEW_CLOSED_EVENT))
   }
 
   useEffect(() => {

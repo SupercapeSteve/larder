@@ -5,12 +5,14 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { RoleSheet } from '@/components/RoleSheet'
 import { StaplesSheet } from '@/components/StaplesSheet'
 import { FullPageSpinner } from '@/components/ui'
-import { NavGroup, NavRow, ScreenHero, SettingsSection } from '@/components/settings'
+import { NavGroup, NavRow, ScreenHero, SettingsSection, ToggleRow } from '@/components/settings'
 import { LayoutList, Mic } from 'lucide-react'
 import { BudgetLine, EmptyState, ProgressHero } from '@/routes/ListScreen'
 import { Tip } from '@/components/Tip'
 import { ConnectionIndicator } from '@/components/ConnectionIndicator'
 import { ItemRow } from '@/components/ItemRow'
+import { ResortSheet } from '@/components/Resort'
+import { Tour, TourOffer } from '@/components/Tour'
 import { ItemEditSheet } from '@/components/ItemEditSheet'
 import { animateList } from '@/lib/listMotion'
 import type { Item, Sublist } from '@/types/database'
@@ -44,10 +46,20 @@ const fake = (name: string, i: number) =>
      checked_at: null, created_by: null, source: null, created_at: now, updated_at: now, sort_order: i }) as unknown as Item
 
 /** DEV-only harness for screen and sheet motion. Not routed in production. */
+const RESORT_ITEMS: Item[] = [
+  ['Phone charger', 'Other'], ['Lipstick', 'Health'], ['Bananas', null], ['Tortilla chips', 'Pantry'],
+  ['Wrapping paper', 'Household'], ['Garden hose', 'Hardware'], ['Milk', 'Dairy'],
+].map(([name, category], i) => ({ ...fake(name as string, i), category: category as string | null }))
+const RESORT_RULES = [
+  { keyword: 'tortilla chips', category: 'Pantry', updatedAt: '' },
+  { keyword: 'milk', category: 'Dairy', updatedAt: '' },
+]
+
 export default function DevMotion() {
-  const [sheet, setSheet] = useState<'confirm' | 'role' | 'staples' | 'templates' | null>(null)
+  const [sheet, setSheet] = useState<'confirm' | 'role' | 'staples' | 'templates' | 'resort' | 'tour' | 'offer' | null>(null)
   const [template, setTemplate] = useState<ListTemplate | null>(null)
   const [skeleton, setSkeleton] = useState(false)
+  const [devSwitch, setDevSwitch] = useState(true)
   const close = () => setSheet(null)
   const [items, setItems] = useState(() => ['Apples', 'Bananas', 'Carrots', 'Dates', 'Eggplant'].map(fake).map((it, i) => i === 1 ? { ...it, photo_path: DEV_PHOTO, price: 12.5, store: 'Kmart', for_whom: 'Mia', link: 'https://www.kmart.com.au/product/kettle-123' } : i === 3 ? { ...it, price: 1299, store: 'JB Hi-Fi' } : i === 4 ? { ...it, name: 'Necklace for Mum', private_to: 'me' } : it))
   const [editingItem, setEditingItem] = useState<Item | null>(null)
@@ -61,6 +73,12 @@ export default function DevMotion() {
     <AppShell header={<h1 className="py-3 text-lg font-semibold">Motion harness</h1>}>
       <div className="space-y-6 py-4">
         <div className="flex gap-2"><ConnectionIndicator status="connected" /><ConnectionIndicator status="offline" /></div>
+        <div className="flex items-center gap-2">
+          <button type="button" data-tour="tiles" className="btn-secondary">Tiles</button>
+          <button type="button" data-tour="household" className="btn-secondary flex-1">Home ▾</button>
+          <button type="button" data-tour="account" className="btn-secondary">Me</button>
+        </div>
+        <div className="card"><ToggleRow label="Dev switch" description="Checks the switch styling." checked={devSwitch} onChange={setDevSwitch} /></div>
         <div id="dev-tiles">
           <TileGrid label="Your lists">
             <Tile wide tone="tile-accent" emoji="🛒" title="Everything" meta={`${progressLabel(33, 17)} · every list in one shop`} progress={{ total: 33, done: 17 }} onClick={() => {}} />
@@ -94,6 +112,9 @@ export default function DevMotion() {
         <button className="btn-primary" onClick={() => setSheet('role')}>Role sheet</button>
         <button className="btn-primary" onClick={() => setSheet('staples')}>Staples sheet</button>
         <button className="btn-secondary" onClick={() => setSkeleton(true)}>Skeleton</button>
+        <button className="btn-primary" onClick={() => setSheet('resort')}>Re-sort sheet</button>
+        <button className="btn-primary" onClick={() => setSheet('tour')}>Tour</button>
+        <button className="btn-primary" onClick={() => setSheet('offer')}>Tour offer</button>
         <Link className="btn-secondary" to="/siri-guide">Go deeper (Siri guide)</Link>
       </div>
       <ul ref={animateList} id="dev-open" className="card divide-y overflow-hidden">{items.filter((i) => !i.checked).map(row)}</ul>
@@ -104,6 +125,9 @@ export default function DevMotion() {
         linkedItemIds={new Set()} onSave={() => {}} onClose={() => setTemplate(null)} />
       <ItemEditSheet item={editingItem} currency="AUD" people={["Mia", "Dad"]} stores={["Kmart", "JB Hi-Fi"]}
         onSave={(it, edits) => setItems((all) => all.map((i) => (i.id === it.id ? { ...i, ...edits } : i)))} onDelete={() => {}} onClose={() => setEditingItem(null)} />
+      <ResortSheet open={sheet === 'resort'} onClose={close} householdId="dev" listId="dev" items={RESORT_ITEMS} rules={RESORT_RULES} />
+      <Tour open={sheet === 'tour'} onClose={close} />
+      <TourOffer open={sheet === 'offer'} isNewAccount onStart={() => setSheet('tour')} onDecline={close} />
       <RoleSheet open={sheet === 'role'} personName="Sam" current="member" actorRole="owner" onSelect={close} onClose={close} />
       <StaplesSheet
         open={sheet === 'staples'}

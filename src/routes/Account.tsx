@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Link } from '@/components/Link'
-import { ArrowLeft, Bell, Check, ChevronRight, Download, KeyRound, LogOut, Mail, Pencil, Sparkles, Trash2, Users } from 'lucide-react'
+import { ArrowLeft, Bell, Check, ChevronRight, Compass, Download, KeyRound, LogOut, Mail, Pencil, Sparkles, Trash2, Users } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { CURRENT_VERSION, PATCH_NOTES } from '@/lib/changelog'
 import { usePushNotifications } from '@/hooks/usePushNotifications'
@@ -17,6 +17,7 @@ import { useRemoveAvatar, useUploadAvatar } from '@/hooks/useAvatarUpload'
 import { AccentPicker } from '@/components/AccentPicker'
 import { usePreferences, type TextSize, type ThemeChoice } from '@/hooks/usePreferences'
 import { useHouseholds } from '@/hooks/useHouseholds'
+import { LAST_HOUSEHOLD_KEY, readLocal } from '@/lib/storage'
 import { MIN_PASSWORD_LENGTH, signOut, updatePassword, validatePassword } from '@/lib/auth'
 
 const THEME_CHOICES: ReadonlyArray<{ value: ThemeChoice; label: string; hint?: string }> = [
@@ -36,6 +37,10 @@ export default function Account() {
   const { user } = useAuth()
   const { data: profile } = useProfile()
   const { data: households } = useHouseholds()
+  // The tour runs on a list screen: the last household used, else the first.
+  const lastHousehold = readLocal(LAST_HOUSEHOLD_KEY)
+  const tourHousehold =
+    households?.find((h) => h.id === lastHousehold)?.id ?? households?.[0]?.id ?? null
   const { preferences, setPreference, resetPreferences } = usePreferences()
   const { showToast } = useToast()
 
@@ -137,6 +142,24 @@ export default function Account() {
 
           <NotificationsSection />
           <PrivacySection />
+
+          {tourHousehold ? (
+            <Link
+              to={`/h/${tourHousehold}?tour=1`}
+              className="card flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-larder-100 dark:hover:bg-larder-800/70"
+            >
+              <span className="icon-tile tile-blue" aria-hidden>
+                <Compass className="h-[18px] w-[18px]" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[0.9375rem] font-medium text-larder-950 dark:text-larder-50">Take the tour</span>
+                <span className="mt-0.5 block truncate text-xs text-larder-600 dark:text-larder-400">
+                  A one-minute walk through the app
+                </span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-larder-400" aria-hidden />
+            </Link>
+          ) : null}
 
           <Link
             to="/patch-notes"
